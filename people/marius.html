@@ -173,9 +173,47 @@ function pinOf(item) {                    // where the pin is, allowing for the 
 function drawStrings() {
   const n = pinOf(note);
   svg.innerHTML = photos.map(p => {
-    const q = pinOf(p), mx = (n.x + q.x) / 2, my = (n.y + q.y) / 2 + Math.hypot(q.x - n.x, q.y - n.y) * 0.08;
+    const q = pinOf(p), len = Math.hypot(q.x - n.x, q.y - n.y) || 1, ux = -(q.y - n.y) / len, uy = (q.x - n.x) / len;
+    const mx = (n.x + q.x) / 2 + ux * (p.wob || 0), my = (n.y + q.y) / 2 + len * 0.08 + uy * (p.wob || 0);   // sag, plus any sway
     return `<path d="M${n.x.toFixed(1)} ${n.y.toFixed(1)} Q${mx.toFixed(1)} ${my.toFixed(1)} ${q.x.toFixed(1)} ${q.y.toFixed(1)}"/>`;
   }).join("");
+}
+
+// ── Strings sway: moving either end flicks the string sideways, and it wobbles back like a plucked thread ──
+let swaying = false, lastSway = 0;
+function flick(p, dx, dy) {              // one end of photo p's string moved by (dx, dy)
+  const n = pinOf(note), q = pinOf(p), len = Math.hypot(q.x - n.x, q.y - n.y) || 1;
+  const across = dx * -(q.y - n.y) / len + dy * (q.x - n.x) / len;     // the part of the move that is sideways to the string
+  p.wv = (p.wv || 0) - across * 4;
+  if (!swaying) { swaying = true; lastSway = performance.now(); requestAnimationFrame(sway); }
+}
+function sway(now) {
+  const dt = Math.min(0.04, (now - lastSway) / 1000);
+  lastSway = now;
+  let moving = false;
+  for (const p of photos) {
+    const n = pinOf(note), q = pinOf(p), len = Math.hypot(q.x - n.x, q.y - n.y);
+    const w = 2 * Math.PI * Math.max(1.2, 90 / Math.sqrt(Math.max(len, 1)) / 2);    // swings ~2-3 times a second; longer strings slower
+    p.wv = (p.wv || 0) - (w * w * (p.wob || 0) + 5 * (p.wv || 0)) * dt;
+    p.wob = Math.max(-60, Math.min(60, (p.wob || 0) + p.wv * dt));
+    if (Math.abs(p.wob) > 0.15 || Math.abs(p.wv) > 2) moving = true; else { p.wob = 0; p.wv = 0; }
+  }
+  drawStrings();
+  if (moving) requestAnimationFrame(sway); else swaying = false;
+}
+
+// ── A small tick when a photo is pinned back down ──
+let audio = null;
+function tick() {
+  try {
+    audio = audio || new (window.AudioContext || window.webkitAudioContext)(); audio.resume();
+    const t = audio.currentTime, out = audio.createGain();
+    out.gain.setValueAtTime(0.0001, t); out.gain.exponentialRampToValueAtTime(0.35, t + 0.002); out.gain.exponentialRampToValueAtTime(0.0001, t + 0.06);
+    out.connect(audio.destination);
+    for (const [f, type] of [[2300 + Math.random() * 300, "square"], [420, "triangle"]]) {
+      const o = audio.createOscillator(); o.type = type; o.frequency.value = f; o.connect(out); o.start(t); o.stop(t + 0.07);
+    }
+  } catch {}
 }
 
 // ── Dragging, and clicking a photo to see it large ──
@@ -191,15 +229,18 @@ for (const item of items) {
     const move = e => {
       const dx = e.clientX - start.x, dy = e.clientY - start.y;
       if (Math.hypot(dx, dy) > 5) far = true;
+      const mx = start.ix + dx - item.x, my = start.iy + dy - item.y;   // how far it moved since last time
       item.x = start.ix + dx; item.y = start.iy + dy;
-      place(item); drawStrings();
+      place(item);
+      for (const p of item === note ? photos : item.photo ? [item] : []) flick(p, mx, my);
+      drawStrings();
     };
     const up = () => {
       item.el.classList.remove("dragging");
       item.el.removeEventListener("pointermove", move);
       item.el.removeEventListener("pointerup", up);
       item.el.removeEventListener("pointercancel", up);
-      if (far) item.moved = true;
+      if (far) { item.moved = true; tick(); }
       else if (item.photo) open(item.photo);
     };
     item.el.addEventListener("pointermove", move);

@@ -633,7 +633,7 @@ async function loadRecording(progress) {
 }
 
 const HOLD_SECONDS = 4.5;             // the finished photo stays this long (real seconds)
-const PLAYBACK = 0.25;                // the show plays in slow motion: this many seconds of the recording per real second
+const PLAYBACK = 0.375;               // the show plays in slow motion: this many seconds of the recording per real second
 const app = { phase: "planning", t: 0, held: 0, job: null, plan: null, sprites: null, loaded: 0, loadFailed: false };
 loadRecording(share => { app.loaded = share; })
   .then(plan => { if (!app.plan) app.plan = plan; })

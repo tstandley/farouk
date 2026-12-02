@@ -236,6 +236,7 @@ $("again").addEventListener("click", reset);
 // ── The lift ──
 function lockout(now) {
   reps++;
+  try { navigator.vibrate?.(40); } catch {}   // a little thud on phones that can
   const lifted = weight, firstTime = lifted > TWO_PLATES && lifted > best && best <= TWO_PLATES;
   if (lifted > best) { best = lifted; try { localStorage.setItem(BEST_KEY, best); } catch {} }
   step++; weight = weightAt(step);

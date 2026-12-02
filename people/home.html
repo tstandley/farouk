@@ -312,7 +312,42 @@ function setPeople(gifts, rising = false) {
   if (gifts.length && !balloons.length) {
     document.getElementById("sub").textContent = "Your friends each made you a little something. You've popped every balloon, so all the gifts are in the tabs up top.";
     document.getElementById("tip").hidden = true;
+    let seen = false;
+    try { seen = localStorage.getItem(FINALE_KEY) === "1"; localStorage.setItem(FINALE_KEY, "1"); } catch {}
+    if (!seen) setTimeout(finale, 700);
   }
+}
+
+// ── The finale, the first time Home is visited with every gift opened ──
+const FINALE_KEY = "farouk-card-finale";   // the main page's Reset clears this too
+let risers = [];
+function finale() {
+  document.getElementById("sub").textContent = "Every gift opened. Happy 27th, Farouk! 🎉";
+  for (let i = 0; i < CAKE_AGE; i++) {
+    risers.push({ x: rand(0.04, 0.96) * W, y: H + rand(30, H * 0.9), vy: rand(80, 140), r: unit * rand(0.34, 0.48), sway: rand(0, 6.3),
+                  color: BALLOON_COLORS[i % BALLOON_COLORS.length], style: BALLOON_STYLES[(i * 3 + 1) % BALLOON_STYLES.length] });
+  }
+  [0, 600, 1300, 2100].forEach((ms, k) => setTimeout(() => burst(W * [0.5, 0.2, 0.8, 0.5][k], H * [0.35, 0.45, 0.45, 0.3][k], 110), ms));
+}
+function drawRisers(dt, t) {           // little balloons that float straight up, swaying, trailing a curly string
+  for (const b of risers) {
+    b.y -= b.vy * dt;
+    const x = b.x + Math.sin(t * 1.4 + b.sway) * b.r * 0.6, lean = Math.cos(t * 1.4 + b.sway) * 0.12, r = b.r;
+    ctx.save();
+    ctx.strokeStyle = "rgba(214, 230, 240, .7)"; ctx.lineWidth = 1.2;
+    ctx.beginPath(); ctx.moveTo(x, b.y + r * 1.25);
+    for (let k = 1; k <= 8; k++) ctx.lineTo(x + Math.sin(t * 3 + b.sway + k) * r * 0.18, b.y + r * 1.25 + k * r * 0.32);
+    ctx.stroke();
+    ctx.translate(x, b.y); ctx.rotate(lean);
+    ctx.fillStyle = b.color.fill;
+    ctx.beginPath(); ctx.moveTo(0, r * 1.12); ctx.lineTo(r * 0.13, r * 1.27); ctx.lineTo(-r * 0.13, r * 1.27); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(0, 0, r, r * 1.16, 0, 0, Math.PI * 2); ctx.fill();
+    if (b.style !== "plain") { ctx.save(); ctx.clip(); drawPattern(b.style, r); ctx.restore(); }
+    ctx.strokeStyle = "rgba(255, 255, 255, .5)"; ctx.lineWidth = r * 0.07;
+    ctx.beginPath(); ctx.ellipse(0, 0, r * 0.72, r * 0.88, 0, Math.PI * 1.06, Math.PI * 1.42); ctx.stroke();
+    ctx.restore();
+  }
+  risers = risers.filter(b => b.y > -b.r * 6);
 }
 
 // Keeps a string point out of the pointer, which moved from (ax, ay) to (bx, by) during this step.
@@ -441,6 +476,7 @@ function pop(b) {
   }
   bits.push({ x: c.x, y: c.y, ring: b.r, life: 1, fade: 0.09 });
   burst(c.x, c.y, 60);
+  startAudio(); popSound(); buzz(30);
   b.popped = true;                    // the knot and string are left to fall
   b.pts.shift(); b.rest.shift();
   leaving = true;
@@ -559,6 +595,7 @@ function frame(now) {
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
   ctx.clearRect(0, 0, W, H);
   for (const b of balloons) drawBalloon(b);
+  if (risers.length) drawRisers(dt, now / 1000);
   if (game) drawGame();
   drawBits();
   requestAnimationFrame(frame);
@@ -667,6 +704,37 @@ function startAudio() {               // has to happen inside a click, or the br
     if (!speakers) { speakers = audio.createDynamicsCompressor(); speakers.connect(audio.destination); }
   } catch { audio = null; }
 }
+const buzz = ms => { try { navigator.vibrate?.(ms); } catch {} };   // a little tap on phones that can; ignored elsewhere
+let noise = null;
+function noiseSource(seconds) {        // white noise, for pops and whooshes
+  if (!noise) {
+    noise = audio.createBuffer(1, audio.sampleRate * 1.5, audio.sampleRate);
+    const d = noise.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  }
+  const src = audio.createBufferSource();
+  src.buffer = noise; src.start(audio.currentTime, Math.random() * 0.2, seconds);
+  return src;
+}
+function popSound() {                  // a sharp crack of rubber with a soft thump under it, a little different every time
+  if (!audio) return;
+  const t = audio.currentTime, crack = noiseSource(0.16), band = audio.createBiquadFilter(), g = audio.createGain();
+  band.type = "bandpass"; band.frequency.value = rand(1300, 2400); band.Q.value = rand(0.6, 1.1);
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(rand(0.7, 0.95), t + 0.003); g.gain.exponentialRampToValueAtTime(0.0001, t + rand(0.09, 0.14));
+  crack.connect(band); band.connect(g); g.connect(speakers);
+  const thump = audio.createOscillator(), tg = audio.createGain();
+  thump.frequency.setValueAtTime(rand(130, 170), t); thump.frequency.exponentialRampToValueAtTime(55, t + 0.09);
+  tg.gain.setValueAtTime(0.0001, t); tg.gain.exponentialRampToValueAtTime(0.5, t + 0.004); tg.gain.exponentialRampToValueAtTime(0.0001, t + 0.12);
+  thump.connect(tg); tg.connect(speakers); thump.start(t); thump.stop(t + 0.15);
+}
+function whooshSound() {               // a breath across the candles
+  if (!audio) return;
+  const t = audio.currentTime, air = noiseSource(1.3), low = audio.createBiquadFilter(), g = audio.createGain();
+  low.type = "lowpass"; low.Q.value = 0.7;
+  low.frequency.setValueAtTime(300, t); low.frequency.exponentialRampToValueAtTime(1600, t + 0.3); low.frequency.exponentialRampToValueAtTime(350, t + 1.2);
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.35, t + 0.25); g.gain.exponentialRampToValueAtTime(0.0001, t + 1.25);
+  air.connect(low); low.connect(g); g.connect(speakers);
+}
 function chime(note, loud, seconds) { // a soft bell: a struck note that rings away
   if (!audio) return;
   const t = audio.currentTime, pitch = 440 * 2 ** ((note - 69) / 12), ringing = audio.createGain();
@@ -745,6 +813,7 @@ function strike(lane) {               // a key press (or tap) in a lane: catches
   const L = gameLayout(), x = L.laneX(lane);
   release(best, now, L, true);
   game.lit++;
+  buzz(12);
   bits.push({ x, y: L.hitY, ring: L.ring * 0.9, life: 1, fade: 0.08 });
   for (let k = 0; k < 9; k++) {
     const a = rand(0, Math.PI * 2), s = rand(2, 6);
@@ -860,6 +929,7 @@ function toggleCandles() {
   wish.textContent = out ? "Relight the candles" : "Make a wish";
   cake.setAttribute("aria-label", out ? "Birthday cake: relight the candles" : "Birthday cake: blow out the candles");
   if (!out) return;
+  startAudio(); whooshSound();
   const r = cake.getBoundingClientRect();
   burst(r.left + r.width / 2, r.top + r.height * 0.2);
   setTimeout(() => burst(W * 0.2, H * 0.4, 90), 250);
