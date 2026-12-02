@@ -1,0 +1,398 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Happy birthday Farouk</title>
+<style>
+:root{color-scheme:light;--ink:#291e2a;--top:#a79bb8;--middle:#edb6ad;--horizon:#ffddaa;--sun-x:15%;--sun-y:68%;--sun:#fff1c3;--progress:0;--panel-width:86rem;--panel-gutter:clamp(1.3rem,5vw,4.5rem)}
+*{box-sizing:border-box}
+body{margin:0;color:var(--ink);background:#14111a;font-family:system-ui,sans-serif}
+.js body{min-height:1510svh}
+.sky,.city{position:fixed;inset:0;width:100%;height:100%;pointer-events:none}
+.sky{overflow:hidden;background:linear-gradient(180deg,var(--top),var(--middle) 57%,var(--horizon) 85%)}
+.sky::before{content:"";position:absolute;inset:0;background:radial-gradient(ellipse at var(--sun-x) var(--sun-y),#fff1c68a,transparent 39%),linear-gradient(112deg,#4b365b24,transparent 55%);opacity:.82}
+.sky::after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(176deg,transparent 0 38px,#fff2db13 42px,transparent 57px 75px);mask-image:linear-gradient(transparent 32%,#000 82%)}
+.sun{position:absolute;top:var(--sun-y);left:var(--sun-x);width:clamp(4.2rem,9vw,9rem);aspect-ratio:1;border-radius:50%;translate:-50% -50%;background:var(--sun);box-shadow:0 0 3.5rem #fff2bb90}
+.panel{position:relative;width:min(100%,var(--panel-width));min-height:100svh;margin-inline:auto;padding:clamp(1.35rem,4.5svh,3.6rem) var(--panel-gutter) 1rem;text-align:right}
+.js .panel{position:fixed;inset:0;min-height:0;overflow:hidden}
+header{position:relative;padding-bottom:clamp(.7rem,2svh,1.5rem)}
+header::after{content:"";position:absolute;right:0;bottom:0;width:3rem;height:1px;background:currentColor;opacity:.52}
+h1{margin:0;font:400 clamp(2rem,5vw,4.7rem)/1.03 system-ui,sans-serif;letter-spacing:-.055em}
+header p{margin:.55rem 0 0;font:550 clamp(.88rem,1.7vw,1.1rem)/1.35 system-ui,sans-serif}
+.lines{position:relative;list-style:none;display:grid;grid-template-columns:minmax(0,1fr);gap:clamp(.34rem,1.2svh,1.05rem);margin:clamp(.7rem,3svh,2rem) 0 0 auto;padding:0;font:400 calc(clamp(1.24rem,3.15vw,2.85rem) * var(--reader-scale,1))/1.12 system-ui,sans-serif;letter-spacing:-.035em}
+.lines li{position:relative}
+.js .lines{padding-right:1.8rem}
+.js .lines li:not(.visible) > span{visibility:hidden}
+.word{white-space:nowrap}
+.screen-reader{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.visible .letter{animation:letter-in 120ms ease-out both;animation-delay:var(--delay)}
+@keyframes letter-in{from{opacity:0}to{opacity:1}}
+.arabic-lettering{position:relative;display:inline-block;white-space:nowrap}
+.arabic-lettering > .original{opacity:0}
+.arabic-lettering > .letter{position:absolute;inset:0}
+@media(prefers-reduced-motion:reduce){.visible .letter{animation:none}}
+.lines q{quotes:"«" "»"}
+.lines [lang=ar]{font-family:Tahoma,Arial,sans-serif;line-height:1.47;letter-spacing:0}
+.js .lines::before,.js .lines::after,.js .lines li::after{content:"";position:absolute;pointer-events:none}
+.js .lines::before{top:var(--track-start);height:var(--track-length);right:.4rem;width:1px;background:currentColor;opacity:.46}
+.js .lines li::after{top:50%;right:-1.4rem;translate:50% -50%;width:.54rem;height:.54rem;border:1px solid currentColor;border-radius:50%;background:var(--middle)}
+.js .lines::after{top:var(--tracker-y);right:.4rem;translate:50% -50%;width:.42rem;height:.42rem;border-radius:50%;background:currentColor;z-index:1}
+footer{display:none;position:fixed;bottom:max(1.15rem,env(safe-area-inset-bottom));right:calc(max(0px,(100vw - var(--panel-width))/2) + var(--panel-gutter));color:#f8e8d8;text-align:right;font:600 .75rem/1 system-ui,sans-serif;letter-spacing:.12em;text-transform:uppercase}
+.js footer{display:block}
+footer p{margin:0 0 .6rem}
+.track{width:6.2rem;height:2px;margin-left:auto;background:#ffead955}
+.track::after{content:"";display:block;height:100%;background:#ffe0a0;transform:scaleX(var(--progress));transform-origin:left}
+@media(min-width:740px){.js .lines li{white-space:nowrap}}
+@media(max-height:600px){
+  .panel{padding-top:.8rem}
+  h1{font-size:clamp(1.55rem,4.5svh,2.4rem)}
+  header p{margin-top:.25rem}
+  .lines{font-size:calc(clamp(1.02rem,4.05svh,1.7rem) * var(--reader-scale,1));gap:.28rem;margin-top:.46rem}
+  footer{bottom:.58rem}
+}
+
+</style>
+</head>
+<body>
+<div class="sky" aria-hidden="true"><div class="sun"></div></div>
+<canvas class="city" aria-hidden="true"></canvas>
+<main class="panel">
+  <header>
+    <h1>Happy birthday Farouk.</h1>
+    <p>Please read this aloud, line by line</p>
+  </header>
+  <ol class="lines" aria-live="polite" aria-relevant="additions text">
+    <li><span>On December 1st</span></li>
+    <li><span>Farouk Badawi's mother beheld her newborn</span></li>
+    <li><span>but, in her joy, she fumbled her words</span></li>
+    <li lang="ar" dir="rtl"><span><q>انت فارق بدري أوي؟</q></span></li>
+    <li><span>So he crawled back in</span></li>
+  </ol>
+</main>
+<footer aria-hidden="true"><p id="scroll-label">Scroll to begin</p><div class="track"></div></footer>
+<script>
+const root = document.documentElement;
+const list = document.querySelector('.lines');
+const lines = [...list.children];
+const label = document.querySelector('#scroll-label');
+const canvas = document.querySelector('.city');
+const ctx = canvas.getContext('2d');
+const cityInk = '#15121a';
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+const palettes = [
+  [[167,155,184], [237,182,173], [255,221,170], [255,241,195]],
+  [[143,184,220], [197,220,233], [248,235,194], [255,251,220]],
+  [[186,149,176], [243,169,143], [255,189,123], [255,221,157]]
+];
+const scrollStep = 1 / (lines.length + 1);
+const thresholds = lines.map((_, index) => (index + 1) * scrollStep);
+let stops = [];
+
+function measureTracker() {
+  const centers = lines.map(line => line.offsetTop + line.offsetHeight / 2);
+  const start = Math.max(0, centers[0] - 18);
+  const end = centers.at(-1);
+  stops = [start, ...centers];
+  list.style.setProperty('--track-start', start + 'px');
+  list.style.setProperty('--track-length', (end - start) + 'px');
+}
+
+function updateTracker(progress) {
+  const position = Math.min(stops.length - 1, progress / scrollStep);
+  const index = Math.floor(position);
+  const current = stops[index];
+  const next = stops[index + 1] ?? current;
+  list.style.setProperty('--tracker-y', (current + (next - current) * (position - index)) + 'px');
+}
+
+function mixColor(first, second, amount) {
+  const channels = first.map((channel, index) => Math.round(channel + (second[index] - channel) * amount));
+  return 'rgb(' + channels.join(',') + ')';
+}
+
+function cityGeometry(width, height) {
+  const scale = Math.max(0.51, Math.min(1.3, width / 900, height / 655));
+  const horizon = height * (height < 600 ? .88 : .84);
+  const towerTip = horizon - 183 * scale;
+  return {scale, horizon, towerTip};
+}
+
+function fitReadingArea() {
+  const {towerTip} = cityGeometry(canvas.clientWidth, canvas.clientHeight);
+  const wideScreen = matchMedia('(min-width: 740px)').matches;
+  const availableBottom = towerTip - 12;
+
+  function fits(scale) {
+    list.style.setProperty('--reader-scale', scale);
+    if (list.getBoundingClientRect().bottom > availableBottom) return false;
+    return !wideScreen || lines.every(line => {
+      const text = line.firstElementChild.getBoundingClientRect();
+      return text.width <= line.clientWidth;
+    });
+  }
+
+  if (fits(1)) return;
+
+  let lower = .45;
+  let upper = 1;
+  for (let step = 0; step < 7; step++) {
+    const scale = (lower + upper) / 2;
+    if (fits(scale)) lower = scale;
+    else upper = scale;
+  }
+  list.style.setProperty('--reader-scale', lower);
+}
+
+function drawCity() {
+  if (!ctx) return;
+  const width = canvas.clientWidth;
+  const height = canvas.clientHeight;
+  const pixelRatio = Math.min(devicePixelRatio || 1, 2);
+  canvas.width = width * pixelRatio;
+  canvas.height = height * pixelRatio;
+  ctx.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
+  const {scale, horizon} = cityGeometry(width, height);
+  const shade = cityInk;
+  const roof = '#2b2028';
+
+  function rectangle(x, y, w, h, color = shade) {
+    ctx.fillStyle = color;
+    ctx.fillRect(x, y, w, h);
+  }
+
+  function silhouette(points, color = shade) {
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    points.forEach(([x, y], index) => index ? ctx.lineTo(x, y) : ctx.moveTo(x, y));
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  function building(x, base, w, h, detail) {
+    const top = base - h;
+    rectangle(x, top, w, h + height - base);
+    rectangle(x - 1, top, w + 2, 2 * scale, roof);
+    rectangle(x + w * .18, top - 7 * scale, w * .31, 7 * scale);
+    if (detail) {
+      rectangle(x + w * .74, top - 13 * scale, scale, 13 * scale);
+      rectangle(x + w * .64, top - 11 * scale, w * .19, scale);
+    }
+  }
+
+  function dome(x, base, radius) {
+    rectangle(x - radius, base, radius * 2, 15 * scale);
+    ctx.fillStyle = shade;
+    ctx.beginPath();
+    ctx.ellipse(x, base, radius, radius * 1.12, 0, Math.PI, 0);
+    ctx.fill();
+    rectangle(x - 1.5 * scale, base - radius * 1.12 - 9 * scale, 3 * scale, 10 * scale);
+  }
+
+  const back = '#28212b';
+  for (let x = -24, index = 0; x < width; index++) {
+    const w = (21 + (index * 17) % 31) * scale;
+    const h = (25 + (index * 23) % 43) * scale;
+    rectangle(x, horizon - h, w + 1, height - horizon + h, back);
+    rectangle(x + w*.19, horizon - h - 6 * scale, w*.37, 6 * scale, back);
+    x += w;
+  }
+
+  // Fernsehturm
+  const tower = width * .19;
+  const sphere = horizon - 133 * scale;
+  silhouette([[tower-9*scale,horizon],[tower-3*scale,sphere],[tower+3*scale,sphere],[tower+9*scale,horizon]]);
+  ctx.fillStyle = shade;
+  ctx.beginPath();
+  ctx.arc(tower, sphere, 15 * scale, 0, Math.PI * 2);
+  ctx.fill();
+  rectangle(tower-13*scale,sphere+4*scale,26*scale,2*scale,roof);
+  rectangle(tower-1.7*scale,sphere-40*scale,3.4*scale,30*scale);
+  rectangle(tower-.65*scale,sphere-50*scale,1.3*scale,14*scale);
+
+  // Berlin Cathedral
+  const cathedral = width * .52;
+  const cathedralRoof = horizon - 49 * scale;
+  rectangle(cathedral - 52*scale, cathedralRoof, 104*scale, height - cathedralRoof);
+  dome(cathedral, cathedralRoof - 11*scale, 25*scale);
+  dome(cathedral - 38*scale, cathedralRoof - 3*scale, 10*scale);
+  dome(cathedral + 38*scale, cathedralRoof - 3*scale, 10*scale);
+  rectangle(cathedral - 52*scale, cathedralRoof + 3*scale, 104*scale, 2*scale, roof);
+
+  // Kaiser Wilhelm Memorial Church
+  const spire = width * .91;
+  const spireTop = horizon - 105*scale;
+  silhouette([[spire-13*scale,horizon],[spire-12*scale,spireTop+29*scale],[spire-7*scale,spireTop+21*scale],
+    [spire-7*scale,spireTop+8*scale],[spire-2*scale,spireTop],[spire+1*scale,spireTop+9*scale],
+    [spire+5*scale,spireTop+6*scale],[spire+7*scale,spireTop+23*scale],[spire+12*scale,spireTop+29*scale],[spire+13*scale,horizon]]);
+  rectangle(spire-11*scale,spireTop+33*scale,22*scale,2*scale,roof);
+
+  const foreground = horizon + 46*scale;
+  const gate = width * .72;
+  const gateRoof = horizon - 30*scale;
+  const gateWidth = 84*scale;
+  const left = gate - gateWidth / 2;
+  const right = left + gateWidth;
+  for (let x = -19, index = 0; x < width; index++) {
+    const w = (24 + (index * 29) % 48) * scale;
+    const h = (19 + (index * 37) % 64) * scale;
+    if (x < left) building(x, foreground, Math.min(w + 1, left - x), h, index % 3 === 1);
+    if (x + w > right) {
+      const start = Math.max(x, right);
+      building(start, foreground, x + w + 1 - start, h, index % 3 === 1);
+    }
+    x += w;
+  }
+
+  // Brandenburg Gate and the Quadriga
+  rectangle(left, gateRoof + 36*scale, gateWidth, height - gateRoof - 36*scale);
+  rectangle(left, gateRoof, gateWidth, 7*scale);
+  rectangle(left + 4*scale, gateRoof - 5*scale, gateWidth - 8*scale, 6*scale);
+  rectangle(left + 2*scale, gateRoof + 2*scale, gateWidth - 4*scale, 1.2*scale, roof);
+  for (let index = 0; index < 6; index++) {
+    const column = left + (3 + index * 14.5)*scale;
+    rectangle(column, gateRoof + 6*scale, 5*scale, 31*scale);
+    rectangle(column - scale, gateRoof + 6*scale, 7*scale, 3*scale);
+  }
+  rectangle(gate - 12*scale, gateRoof - 9*scale, 24*scale, 4*scale);
+  silhouette([[gate-10*scale,gateRoof-9*scale],[gate-10*scale,gateRoof-14*scale],[gate-7*scale,gateRoof-16*scale],
+    [gate-3*scale,gateRoof-13*scale],[gate+3*scale,gateRoof-13*scale],[gate+5*scale,gateRoof-17*scale],
+    [gate+8*scale,gateRoof-16*scale],[gate+10*scale,gateRoof-9*scale]]);
+  rectangle(gate-scale,gateRoof-20*scale,2*scale,9*scale);
+}
+
+const letterDelay = 18;
+const segmenter = typeof Intl.Segmenter === 'function' ? new Intl.Segmenter(undefined, {granularity:'grapheme'}) : null;
+
+function graphemes(text) {
+  if (segmenter) return [...segmenter.segment(text)].map(part => part.segment);
+  return Array.from(text);
+}
+
+function makeLetter(element, index) {
+  element.classList.add('letter');
+  element.style.setProperty('--delay', (index * letterDelay) + 'ms');
+}
+
+function prepareLatin(wrapper) {
+  const text = wrapper.textContent;
+  const spoken = document.createElement('span');
+  spoken.className = 'screen-reader';
+  spoken.textContent = text;
+  const lettering = document.createElement('span');
+  lettering.setAttribute('aria-hidden', 'true');
+  let letterIndex = 0;
+
+  for (const part of text.split(/(\s+)/)) {
+    if (/^\s+$/.test(part)) {
+      lettering.append(part);
+      continue;
+    }
+
+    const word = document.createElement('span');
+    word.className = 'word';
+    for (const character of graphemes(part)) {
+      const letter = document.createElement('span');
+      letter.textContent = character;
+      makeLetter(letter, letterIndex++);
+      word.append(letter);
+    }
+    lettering.append(word);
+  }
+
+  wrapper.replaceChildren(spoken, lettering);
+}
+
+function prepareArabic(wrapper) {
+  const quote = wrapper.querySelector('q');
+  const text = quote.firstChild;
+  wrapper.classList.add('arabic-lettering');
+  const bounds = wrapper.getBoundingClientRect();
+  if (!bounds.width) return;
+
+  // Clip copies of the typeset line so the Arabic letters keep their joining forms.
+  const range = document.createRange();
+  const segments = graphemes(text.textContent);
+  const edges = [];
+  let offset = 0;
+  for (const segment of segments) {
+    range.setStart(text, offset);
+    offset += segment.length;
+    range.setEnd(text, offset);
+    const rect = range.getBoundingClientRect();
+    if (/\S/.test(segment)) edges.push(rect.right);
+  }
+
+  edges.sort((first, second) => second - first);
+  const leftEdge = bounds.left;
+  const rightEdge = bounds.right;
+  const cuts = [rightEdge, ...edges.slice(1), leftEdge];
+  quote.classList.add('original');
+
+  for (let index = 0; index < cuts.length - 1; index++) {
+    const slice = quote.cloneNode(true);
+    slice.classList.remove('original');
+    slice.setAttribute('aria-hidden', 'true');
+    makeLetter(slice, index);
+    const left = (cuts[index + 1] - leftEdge) / bounds.width * 100;
+    const right = (rightEdge - cuts[index]) / bounds.width * 100;
+    slice.style.clipPath = 'inset(0 ' + right + '% 0 ' + left + '%)';
+    wrapper.append(slice);
+  }
+}
+
+let pending = false;
+let visibleCount = -1;
+
+function update() {
+  pending = false;
+  const range = root.scrollHeight - root.clientHeight;
+  const progress = Math.max(0, Math.min(1, scrollY / (range || 1)));
+  updateTracker(progress);
+  const count = thresholds.filter(threshold => progress >= threshold).length;
+  if (visibleCount !== count) {
+    lines.forEach((line, index) => {
+      const shown = index < count;
+      line.classList.toggle('visible', shown);
+      line.firstElementChild.setAttribute('aria-hidden', String(!shown));
+    });
+    label.textContent = count === 0 ? 'Scroll to begin' : count === lines.length ? 'The end' : 'Keep scrolling';
+    visibleCount = count;
+  }
+
+  const phase = progress <= .5 ? 0 : 1;
+  const blend = progress * 2 - phase;
+  ['--top', '--middle', '--horizon', '--sun'].forEach((name, index) => {
+    root.style.setProperty(name, mixColor(palettes[phase][index], palettes[phase + 1][index], blend));
+  });
+  root.style.setProperty('--progress', progress);
+  const sunProgress = reducedMotion.matches ? .5 : progress;
+  root.style.setProperty('--sun-x', (13 + sunProgress * 73) + '%');
+  root.style.setProperty('--sun-y', (72 - Math.sin(sunProgress * Math.PI) * 47) + '%');
+}
+
+function onScroll() {
+  if (!pending) {
+    pending = true;
+    requestAnimationFrame(update);
+  }
+}
+
+root.classList.add('js');
+for (const line of lines) {
+  if (line.lang !== 'ar') prepareLatin(line.firstElementChild);
+}
+drawCity();
+fitReadingArea();
+for (const line of lines) {
+  if (line.lang === 'ar') prepareArabic(line.firstElementChild);
+}
+measureTracker();
+update();
+addEventListener('scroll', onScroll, {passive:true});
+addEventListener('resize', () => { drawCity(); fitReadingArea(); measureTracker(); onScroll(); });
+addEventListener('pageshow', onScroll);
+reducedMotion.addEventListener('change', onScroll);
+</script>
+</body>
+</html>
