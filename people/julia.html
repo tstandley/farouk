@@ -154,6 +154,18 @@
     transition: transform .6s cubic-bezier(.3, 1.5, .5, 1) var(--d), opacity .3s var(--d);
   }
   .finale.on .wall img { opacity: 1; transform: rotate(var(--r)); }
+
+  /* progress is remembered between visits; this clears it and starts again from the sealed envelope */
+  .restart {
+    position: fixed; top: .8rem; right: .8rem; z-index: 10; padding: .25em .95em; border: 1px solid rgba(255, 250, 244, .55); border-radius: 999px;
+    background: rgba(91, 58, 74, .35); color: #fffaf4; font: italic 600 1rem "Cormorant Garamond", Georgia, serif; cursor: pointer;
+  }
+  .restart[hidden] { display: none; }
+  .restart:hover { background: rgba(91, 58, 74, .6); }
+  .restart:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+  .rally .restart { cursor: pointer !important; }
+  /* when coming back to a note that was already opened, it is simply open: no flap, no slide */
+  .instant .envelope, .instant .envelope *, .instant .hint, .instant .weee { transition: none !important; }
   @media (prefers-reduced-motion: reduce) { .card, .flap, .catch img, .wall img { transition: none; } .open ~ .weee { animation: none; } }
 </style>
 </head>
@@ -175,16 +187,37 @@
 <button class="catch" id="catch" type="button" aria-label="Back to the game"><img alt="A photo from Julia"></button>
 <div class="racket" id="racket" aria-hidden="true"><svg viewBox="0 0 40 40"><defs><clipPath id="racket-head"><ellipse cx="20" cy="12.5" rx="8" ry="10.5"/></clipPath></defs><g transform="rotate(-35 20 20)"><rect x="18" y="24.5" width="4" height="14" rx="1.8" fill="#5b2a3e" stroke="#fff" stroke-width=".8"/><path d="M15 21.5 20 26 25 21.5" fill="none" stroke="#8e2643" stroke-width="2"/><ellipse cx="20" cy="12.5" rx="8" ry="10.5" fill="rgba(255,255,255,.35)"/><g clip-path="url(#racket-head)" stroke="#fff" stroke-width=".7"><path d="M14 0v26M17 0v26M20 0v26M23 0v26M26 0v26M10 5h20M10 8h20M10 11h20M10 14h20M10 17h20M10 20h20"/></g><ellipse cx="20" cy="12.5" rx="8" ry="10.5" fill="none" stroke="#8e2643" stroke-width="2.4"/><circle cx="20" cy="12.5" r="1.3" fill="#8e2643" stroke="#fff" stroke-width=".5"/></g></svg></div>
 <div class="finale" id="finale" aria-live="polite"><h2>Love, Love</h2><div class="wall"></div></div>
+<button class="restart" id="restart" type="button" title="Seal the envelope again and put every photo back in its ball" hidden>↺ Start over</button>
 
 <script>
 "use strict";
 // Julia's note: a sealed envelope that opens to one line. The real gift comes later, in person.
 
+// How far the visit got is kept in this browser, so leaving the tab (or reloading) carries on from there.
+const SAVE_KEY = "farouk-card-julia";
+let saved = {}, restarting = false;
+try { saved = JSON.parse(localStorage.getItem(SAVE_KEY)) || {}; } catch {}
+function save() {
+  if (restarting) return;
+  try { localStorage.setItem(SAVE_KEY, JSON.stringify({ opened: envelope.classList.contains("open"), started, revealed })); } catch {}
+}
+const restartBtn = document.getElementById("restart");
+restartBtn.addEventListener("click", () => {
+  restarting = true;
+  try { localStorage.removeItem(SAVE_KEY); } catch {}
+  location.reload();
+});
+
 const envelope = document.getElementById("envelope");
-envelope.addEventListener("click", () => {
-  if (envelope.classList.contains("open")) return;
+function openEnvelope() {
   envelope.classList.add("open");
   envelope.setAttribute("aria-label", "Julia's note: Meet me downstairs.");
+  restartBtn.hidden = false;
+}
+envelope.addEventListener("click", () => {
+  if (envelope.classList.contains("open")) return;
+  openEnvelope();
+  save();
   setTimeout(() => sparkle(70), 900);
 });
 
@@ -246,12 +279,19 @@ let balls = [], caught = null, started = false, resumeAt = 0;
 
 weee.addEventListener("click", e => {
   if (started) return;
+  if (e.detail) movePointer(e);
+  startRally(PHOTOS);
+  save();
+  balls[0].el.focus({ preventScroll: true });
+});
+
+// Serves a ball for each photo not yet found.
+function startRally(left) {
   started = true;
   weee.classList.add("gone");
   document.body.classList.add("rally");
   court.classList.toggle("calm", calm);
-  if (e.detail) movePointer(e);
-  const photos = [...PHOTOS].sort(() => Math.random() - 0.5);   // which ball holds which photo is a surprise
+  const photos = [...left].sort(() => Math.random() - 0.5);    // which ball holds which photo is a surprise
   photos.forEach((src, i) => {
     new Image().src = src;                                  // load it off-screen so the reveal is instant
     const el = document.createElement("button");
@@ -263,8 +303,7 @@ weee.addEventListener("click", e => {
     balls.push(b);
     if (!calm) lob(b, i * 0.55);
   });
-  balls[0].el.focus({ preventScroll: true });
-});
+}
 
 // Plan a topspin lob that starts and lands just below the bottom edge, peaking near the top of the page.
 // Topspin makes it float up slowly, then dip hard: the climb takes 62% of the flight, the drop only 38%.
@@ -294,6 +333,10 @@ racketSvg.style.transformOrigin = `${GRIP_X}px ${GRIP_Y}px`;
 const pointer = { x: 0, y: 0, px: 0, py: 0, on: false, fresh: true };
 
 function movePointer(e) {
+  if (e.target === restartBtn) {          // over the button it's a plain pointer, and nothing gets hit
+    pointer.on = false; racket.classList.remove("on");
+    return;
+  }
   if (!pointer.on) pointer.fresh = true;
   pointer.x = e.clientX; pointer.y = e.clientY; pointer.on = true;
   racket.classList.add("on");
@@ -348,6 +391,7 @@ function hit(b) {
   balls = balls.filter(x => x !== b);
   b.el.remove();
   revealed.push(b.src);
+  save();
   caught = b;
   caughtImg.src = b.src;
   catcher.classList.add("on");
@@ -378,6 +422,19 @@ function showFinale() {
 }
 catcher.addEventListener("click", backToGame);
 addEventListener("keydown", e => { if (e.key === "Escape") backToGame(); });
+
+// Pick up where the last visit left off: the note open, the photos already found, and the rest still in play.
+if (saved.opened) {
+  document.body.classList.add("instant");
+  openEnvelope();
+  document.body.offsetWidth;
+  document.body.classList.remove("instant");
+}
+if (saved.opened && saved.started) {
+  revealed.push(...new Set((saved.revealed || []).filter(src => PHOTOS.includes(src))));
+  startRally(PHOTOS.filter(src => !revealed.includes(src)));
+  if (!balls.length) showFinale();
+}
 
 requestAnimationFrame(frame);
 </script>
