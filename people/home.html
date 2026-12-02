@@ -74,6 +74,13 @@
   .playing .cloud { opacity: .15; }
   .playing .cake { left: calc(50% - var(--cw) / 2); bottom: calc(var(--w) * .375 - 41vh); width: var(--cw); transform: none; pointer-events: none; }
 
+  /* Skips the candle game: shown while the cake is waiting and while the game is on. */
+  .skip {
+    display: none; position: fixed; right: 1rem; bottom: 1.6rem; z-index: 6; padding: .3em 1em; border: 1px solid rgba(255, 255, 255, .35);
+    border-radius: 999px; background: rgba(31, 66, 89, .7); color: rgba(255, 255, 255, .85); font: 600 .85rem "Fredoka", sans-serif; cursor: pointer;
+  }
+  .skip:hover { background: rgba(255, 255, 255, .15); color: #fff; }
+  .waiting .skip, .playing:not(.finished) .skip { display: block; }
   .tip { position: fixed; left: 0; right: 0; bottom: .6rem; margin: 0; z-index: 3; text-align: center; font-size: .85rem; color: rgba(255, 255, 255, .55); pointer-events: none; }
 </style>
 </head>
@@ -134,6 +141,7 @@
   <button class="pill quiet" id="again" type="button">Play again</button>
   <button class="pill" id="onward" type="button">Continue</button>
 </div>
+<button class="skip" id="skip" type="button" title="Skip the candle game: all 27 candles go on lit">Skip ›</button>
 <p class="tip" id="tip">Brush a balloon's string to push it around</p>
 
 <script>
@@ -222,7 +230,7 @@ const RISE = 600;                     // how hard a balloon that has just been l
 const CUSHION = 45;                   // balloons are eased away from the edges of the page rather than resting against them
 const FINGER = 16;                    // radius of the pointer as the strings feel it
 const TOP_SPEED = 2600;
-const UPDRAFT = 160;                  // how fast the air rises above the cake with every candle lit, px/s
+const UPDRAFT = 480;                  // how fast the air rises above the cake with every candle lit, px/s
 
 let balloons = [];
 let eddies = [];
@@ -819,8 +827,19 @@ function moveOn() {                   // keep this cake, and let the balloons go
   setTimeout(() => burst(W * 0.8, H * 0.4, 90), 450);
   if (roster) setPeople(roster.balloons, true);
 }
+function skipGame() {                 // every candle on, lit, as if the song had been played perfectly; then on to the balloons
+  if (stage !== "waiting" && stage !== "playing") return;
+  game = null;
+  for (let i = 0; i < CAKE_AGE; i++) placeCandle(i, true);
+  outcome = { lit: CAKE_AGE, flags: "1".repeat(CAKE_AGE) };
+  resultBox.hidden = true;
+  stage = "finished";
+  moveOn();
+  burst(W / 2, H * 0.45);
+}
 again.addEventListener("click", playAgain);
 onward.addEventListener("click", moveOn);
+document.getElementById("skip").addEventListener("click", e => { e.stopPropagation(); skipGame(); });
 
 addEventListener("keydown", e => {
   if (!game || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
