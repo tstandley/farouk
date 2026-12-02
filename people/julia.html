@@ -78,7 +78,83 @@
 
   .hint { position: fixed; left: 0; right: 0; bottom: 6vh; margin: 0; text-align: center; font-style: italic; font-size: 1.15rem; color: rgba(255, 245, 240, .85); transition: opacity .6s; }
   .open ~ .hint { opacity: 0; }
-  @media (prefers-reduced-motion: reduce) { .card, .flap { transition: none; } }
+
+  /* "Weeeee!!!!!!" appears once the card is out, and lobs the photos like tennis balls */
+  .weee {
+    position: fixed; left: 50%; bottom: 6vh; z-index: 5; padding: .45em 1.4em; border: 0; border-radius: 999px; cursor: pointer;
+    font: italic 600 1.4rem "Cormorant Garamond", Georgia, serif; letter-spacing: .03em; color: #fffaf4;
+    background: radial-gradient(circle at 35% 30%, #c4506e, #8e2643 75%);
+    box-shadow: 0 8px 18px rgba(80, 20, 40, .35), inset 0 0 0 2px rgba(255, 255, 255, .15);
+    opacity: 0; visibility: hidden; transform: translate(-50%, 1.5rem);
+    transition: opacity .5s, transform .5s cubic-bezier(.3, 1.6, .5, 1), visibility 0s .5s;
+  }
+  .weee:hover { filter: brightness(1.12); }
+  .weee:focus-visible { outline: 2px solid #fff; outline-offset: 4px; }
+  .open ~ .weee {
+    opacity: 1; visibility: visible; transform: translate(-50%, 0);
+    transition: opacity .5s 1.3s, transform .5s cubic-bezier(.3, 1.6, .5, 1) 1.3s, visibility 0s 1.3s;
+    animation: wiggle 2.6s ease-in-out 2.4s infinite;
+  }
+  .open ~ .weee.gone { opacity: 0; visibility: hidden; animation: none; transition: opacity .3s, visibility 0s .3s; }
+  @keyframes wiggle {
+    0%, 76%, 100% { transform: translate(-50%, 0) rotate(0); }
+    82% { transform: translate(-50%, -4px) rotate(-6deg); }
+    88% { transform: translate(-50%, -2px) rotate(5deg); }
+    94% { transform: translate(-50%, 0) rotate(-3deg); }
+  }
+
+  /* once the rally starts, the pointer is a big tennis racket drawn on the page (too big for a CSS cursor) */
+  .rally, .rally * { cursor: none !important; }
+  .racket { position: fixed; left: 0; top: 0; z-index: 9; display: none; pointer-events: none; will-change: transform; filter: drop-shadow(0 6px 8px rgba(60, 20, 40, .3)); }
+  .rally .racket.on { display: block; }
+  .racket svg { display: block; width: 100%; height: 100%; }
+
+  .court { position: fixed; inset: 0; z-index: 6; pointer-events: none; --s: clamp(34px, 7.8vmin, 68px); }
+  .ball {
+    position: absolute; left: 0; top: 0; width: var(--s); height: var(--s); margin: calc(var(--s) / -2) 0 0 calc(var(--s) / -2);
+    padding: 0; border: 0; border-radius: 50%; overflow: hidden; cursor: pointer; pointer-events: auto; background: #b5d334;
+    box-shadow: 0 12px 20px rgba(60, 20, 40, .35);
+    transform: translate(-999px, -999px); will-change: transform;
+  }
+  .ball svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .ball::after {               /* felt shading so the plain green reads as a round ball */
+    content: ""; position: absolute; inset: 0; border-radius: 50%; pointer-events: none;
+    background: radial-gradient(circle at 32% 28%, rgba(255, 255, 255, .35), transparent 45%);
+    box-shadow: inset -10px -14px 26px rgba(40, 50, 0, .3);
+  }
+  .ball:focus-visible { outline: 3px solid #fff; outline-offset: 6px; }
+  .court.calm { display: flex; flex-wrap: wrap; align-content: center; justify-content: center; gap: 2rem; padding: 2rem; }
+  .court.calm .ball { position: relative; margin: 0; transform: none; }
+
+  /* hitting a ball reveals its photo; click anywhere to get back to the game */
+  .catch {
+    position: fixed; inset: 0; z-index: 8; display: flex; align-items: center; justify-content: center;
+    padding: 0; border: 0; cursor: pointer; background: rgba(60, 25, 45, .6);
+    opacity: 0; visibility: hidden; transition: opacity .3s, visibility 0s .3s;
+  }
+  .catch.on { opacity: 1; visibility: visible; transition: opacity .3s; }
+  .catch img {
+    max-width: 86vw; max-height: 84vh; border: 8px solid #fffaf4; border-radius: 10px;
+    box-shadow: 0 20px 40px rgba(40, 10, 25, .5); transform: scale(.5) rotate(-12deg);
+    transition: transform .5s cubic-bezier(.3, 1.5, .5, 1);
+  }
+  .catch.on img { transform: scale(1) rotate(-2deg); }
+  /* once every ball has been hit, all the photos come out together */
+  .finale {
+    position: fixed; inset: 0; z-index: 8; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 2vh; padding: 3vh 2vw; overflow: auto; background: rgba(60, 25, 45, .82);
+    opacity: 0; visibility: hidden; transition: opacity .5s, visibility 0s .5s;
+  }
+  .finale.on { opacity: 1; visibility: visible; transition: opacity .5s; }
+  .finale h2 { margin: 0; font: 400 clamp(2rem, 7vmin, 3.4rem) "Great Vibes", cursive; color: #fffaf4; text-shadow: 0 2px 10px rgba(40, 10, 25, .5); }
+  .wall { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 2vmin; max-width: 96vw; }
+  .wall img {
+    height: min(30vh, 28vw); width: auto; border: 6px solid #fffaf4; border-radius: 8px; box-shadow: 0 12px 26px rgba(40, 10, 25, .45);
+    opacity: 0; transform: scale(.3) rotate(var(--r));
+    transition: transform .6s cubic-bezier(.3, 1.5, .5, 1) var(--d), opacity .3s var(--d);
+  }
+  .finale.on .wall img { opacity: 1; transform: rotate(var(--r)); }
+  @media (prefers-reduced-motion: reduce) { .card, .flap, .catch img, .wall img { transition: none; } .open ~ .weee { animation: none; } }
 </style>
 </head>
 <body>
@@ -94,6 +170,11 @@
   <div class="flap"><span class="seal">J</span></div>
 </button>
 <p class="hint">tap to open</p>
+<button class="weee" id="weee" type="button">Weeeee!!!!!!</button>
+<div class="court" id="court"></div>
+<button class="catch" id="catch" type="button" aria-label="Back to the game"><img alt="A photo from Julia"></button>
+<div class="racket" id="racket" aria-hidden="true"><svg viewBox="0 0 40 40"><defs><clipPath id="racket-head"><ellipse cx="20" cy="12.5" rx="8" ry="10.5"/></clipPath></defs><g transform="rotate(-35 20 20)"><rect x="18" y="24.5" width="4" height="14" rx="1.8" fill="#5b2a3e" stroke="#fff" stroke-width=".8"/><path d="M15 21.5 20 26 25 21.5" fill="none" stroke="#8e2643" stroke-width="2"/><ellipse cx="20" cy="12.5" rx="8" ry="10.5" fill="rgba(255,255,255,.35)"/><g clip-path="url(#racket-head)" stroke="#fff" stroke-width=".7"><path d="M14 0v26M17 0v26M20 0v26M23 0v26M26 0v26M10 5h20M10 8h20M10 11h20M10 14h20M10 17h20M10 20h20"/></g><ellipse cx="20" cy="12.5" rx="8" ry="10.5" fill="none" stroke="#8e2643" stroke-width="2.4"/><circle cx="20" cy="12.5" r="1.3" fill="#8e2643" stroke="#fff" stroke-width=".5"/></g></svg></div>
+<div class="finale" id="finale" aria-live="polite"><h2>Love, Love</h2><div class="wall"></div></div>
 
 <script>
 "use strict";
@@ -150,8 +231,154 @@ function frame(now) {
   }
   sparks = sparks.filter(s => s.life > 0);
   ctx.globalAlpha = 1;
+  moveBalls(dt);
   requestAnimationFrame(frame);
 }
+
+// The game: every photo hides inside an identical tennis ball, lobbed in high arcs from one side of the page
+// to the other. Hitting a ball with the racket reveals its photo, and that ball is gone for good.
+const PHOTOS = [1, 2, 3, 4, 5, 6].map(n => `julia_images/julia_${n}.jpeg`);
+const SEAMS = '<svg viewBox="0 0 100 100" aria-hidden="true"><path d="M17 7C43 30 43 70 17 93M83 7C57 30 57 70 83 93" fill="none" stroke="#fff" stroke-width="3.5" stroke-linecap="round" opacity=".9"/></svg>';
+const weee = document.getElementById("weee"), court = document.getElementById("court");
+const catcher = document.getElementById("catch"), caughtImg = catcher.querySelector("img");
+const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+let balls = [], caught = null, started = false, resumeAt = 0;
+
+weee.addEventListener("click", e => {
+  if (started) return;
+  started = true;
+  weee.classList.add("gone");
+  document.body.classList.add("rally");
+  court.classList.toggle("calm", calm);
+  if (e.detail) movePointer(e);
+  const photos = [...PHOTOS].sort(() => Math.random() - 0.5);   // which ball holds which photo is a surprise
+  photos.forEach((src, i) => {
+    new Image().src = src;                                  // load it off-screen so the reveal is instant
+    const el = document.createElement("button");
+    el.className = "ball"; el.type = "button"; el.setAttribute("aria-label", `Hit tennis ball ${i + 1}`);
+    el.innerHTML = SEAMS;
+    const b = { el, src, ang: 0 };
+    el.addEventListener("click", () => { if (!caught) hit(b); });   // keyboard: Tab to a ball, Enter
+    court.appendChild(el);
+    balls.push(b);
+    if (!calm) lob(b, i * 0.55);
+  });
+  balls[0].el.focus({ preventScroll: true });
+});
+
+// Plan a topspin lob that starts and lands just below the bottom edge, peaking near the top of the page.
+// Topspin makes it float up slowly, then dip hard: the climb takes 62% of the flight, the drop only 38%.
+const APEX_AT = 0.62;
+function lob(b, wait) {
+  const s = b.el.offsetWidth, fromLeft = Math.random() < 0.5;
+  b.r = s / 2;
+  b.x0 = W * (fromLeft ? 0.04 + Math.random() * 0.26 : 0.7 + Math.random() * 0.26);
+  b.dx = W * (fromLeft ? 0.6 + Math.random() * 0.4 : Math.random() * 0.4) - b.x0;
+  b.y0 = H + s / 2;
+  b.h = b.y0 - (s / 2 + Math.random() * H * 0.12);
+  b.T = 2.9 + Math.random() * 1.5;
+  b.spin = (fromLeft ? 1 : -1) * (900 + Math.random() * 500);   // clockwise when heading right = topspin
+  b.t = -wait; b.out = true; b.seen = false;
+  b.el.style.transform = "translate(-999px, -999px)";
+}
+
+// The racket follows the mouse, with the pointer on the sweet spot in the middle of the strings.
+// Its shape comes from the SVG's own 40-unit frame, before the -35° tilt.
+const RACKET = 80, RS = RACKET / 40, TILT = -35 * Math.PI / 180, MID = RACKET / 2;
+const tilt = (x, y, a) => [(x - MID) * Math.cos(a) - (y - MID) * Math.sin(a) + MID, (x - MID) * Math.sin(a) + (y - MID) * Math.cos(a) + MID];
+const [HOT_X, HOT_Y] = tilt(20 * RS, 12.5 * RS, TILT);
+const [GRIP_X, GRIP_Y] = tilt(20 * RS, 38.5 * RS, TILT);
+const racket = document.getElementById("racket"), racketSvg = racket.querySelector("svg");
+racket.style.width = racket.style.height = RACKET + "px";
+racketSvg.style.transformOrigin = `${GRIP_X}px ${GRIP_Y}px`;
+const pointer = { x: 0, y: 0, px: 0, py: 0, on: false, fresh: true };
+
+function movePointer(e) {
+  if (!pointer.on) pointer.fresh = true;
+  pointer.x = e.clientX; pointer.y = e.clientY; pointer.on = true;
+  racket.classList.add("on");
+  racket.style.transform = `translate(${pointer.x - HOT_X}px, ${pointer.y - HOT_Y}px)`;
+}
+addEventListener("pointermove", movePointer);
+document.documentElement.addEventListener("pointerleave", () => { pointer.on = false; racket.classList.remove("on"); });
+
+// It's only a hit when the racket's sweet spot passes through the ball's centre (give or take 40% of its radius).
+// Ball and racket both move between frames, so check their closest approach along the way, not just where they end up.
+const SWEET = 0.4;
+function sweetHit(b) {
+  const cx = b.x - pointer.x, cy = b.y - pointer.y, tol = b.r * SWEET;
+  if (!b.seen || pointer.fresh) return cx * cx + cy * cy < tol * tol;
+  const ax = b.px - pointer.px, ay = b.py - pointer.py, dx = cx - ax, dy = cy - ay, len2 = dx * dx + dy * dy;
+  const t = len2 ? Math.min(1, Math.max(0, -(ax * dx + ay * dy) / len2)) : 0;
+  const qx = ax + dx * t, qy = ay + dy * t;
+  return qx * qx + qy * qy < tol * tol;
+}
+
+function moveBalls(dt) {
+  // Nothing counts while a photo is open, nor for a moment after closing it.
+  const live = pointer.on && !caught && performance.now() >= resumeAt, hits = [];
+  for (const b of balls) {
+    if (calm) {
+      const r = b.el.getBoundingClientRect();
+      b.x = r.left + r.width / 2; b.y = r.top + r.height / 2; b.r = r.width / 2; b.out = false;
+    } else {
+      b.t += dt;
+      b.out = b.t < 0;
+      if (b.t > b.T) lob(b, 0.15 + Math.random() * 0.9);
+      else if (!b.out) {
+        const u = b.t / b.T, k = u < APEX_AT ? 1 - u / APEX_AT : (u - APEX_AT) / (1 - APEX_AT);
+        b.x = b.x0 + b.dx * u; b.y = b.y0 - b.h * (1 - k * k);
+        b.ang += b.spin * dt;
+        b.el.style.transform = `translate(${b.x}px, ${b.y}px) rotate(${b.ang}deg)`;
+      }
+    }
+    if (b.out) { b.seen = false; continue; }
+    if (live && sweetHit(b)) hits.push(b);
+    b.px = b.x; b.py = b.y; b.seen = true;
+  }
+  pointer.px = pointer.x; pointer.py = pointer.y; pointer.fresh = !pointer.on;
+  if (hits.length) hit(hits[Math.floor(Math.random() * hits.length)]);   // one at a time; random on a tie
+}
+
+// A hit reveals the ball's photo and takes the ball out of the game for good.
+const finale = document.getElementById("finale"), wall = finale.querySelector(".wall");
+const revealed = [];
+function hit(b) {
+  racketSvg.animate([{ transform: "rotate(0)" }, { transform: `rotate(${b.x < pointer.x ? -12 : 12}deg)` }, { transform: "rotate(0)" }], { duration: 180, easing: "ease-out" });
+  balls = balls.filter(x => x !== b);
+  b.el.remove();
+  revealed.push(b.src);
+  caught = b;
+  caughtImg.src = b.src;
+  catcher.classList.add("on");
+  catcher.focus({ preventScroll: true });
+}
+function backToGame() {
+  if (!caught) return;
+  caught = null;
+  resumeAt = performance.now() + 400;
+  catcher.classList.remove("on");
+  if (balls.length) balls[0].el.focus({ preventScroll: true });
+  else showFinale();
+}
+
+// Every ball hit: put the racket away and lay out all the photos, in the order they were found.
+function showFinale() {
+  document.body.classList.remove("rally");
+  revealed.forEach((src, i) => {
+    const img = new Image();
+    img.src = src; img.alt = `Photo ${i + 1} from Julia`;
+    img.style.setProperty("--r", `${(i % 2 ? 1 : -1) * (2 + Math.random() * 3)}deg`);
+    img.style.setProperty("--d", `${0.15 + i * 0.12}s`);
+    wall.appendChild(img);
+  });
+  finale.offsetWidth;                                       // start from the hidden state so the photos pop in
+  finale.classList.add("on");
+  catcher.blur();
+}
+catcher.addEventListener("click", backToGame);
+addEventListener("keydown", e => { if (e.key === "Escape") backToGame(); });
+
 requestAnimationFrame(frame);
 </script>
 </body>
