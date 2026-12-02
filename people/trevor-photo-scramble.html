@@ -50,7 +50,10 @@
 "use strict";
 // How this works
 // ──────────────
-// 1. PLAN    Run the physics out of sight: pour N small shapes into the swinging frame, let them
+// 1. PLAN    (Done ahead of time by tools/precompute_scramble.js, with much shorter steps than a
+//            browser could afford, and downloaded as trevor-photo-scramble.bin. If that can't be
+//            loaded, the page does it itself, as described here.)
+//            Run the physics out of sight: pour N small shapes into the swinging frame, let them
 //            slosh about, then bring the lid down on them, recording where every piece is, frame
 //            by frame. Then pick one instant, while they are still moving, to be the picture.
 // 2. ASSIGN  Give each piece the bit of the photo that lies under it at that instant (turned to
@@ -593,20 +596,61 @@ function buildSprites(plan) {
 
 // phase "play": t (time in the recording) runs from 0 through the show and stops dead at
 // SHOW_SECONDS; it waits there for the hold, then runs on through the dump.
+// ───────────────────── The precomputed recording ─────────────────────
+// Downloads the recording that tools/precompute_scramble.js made (its format is described there) and
+// turns it back into the same layout the live planning produces. Reports progress as it downloads.
+const RECORDING_FILE = "trevor-photo-scramble.bin", SEED = 1;
+async function loadRecording(progress) {
+  if (typeof DecompressionStream === "undefined") throw new Error("this browser can't unpack it");
+  const response = await fetch(RECORDING_FILE);
+  if (!response.ok) throw new Error("HTTP " + response.status);
+  const total = +response.headers.get("Content-Length") || 0, chunks = [];
+  let got = 0;
+  for (const reader = response.body.getReader(); ;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    chunks.push(value); got += value.length;
+    if (total) progress(Math.min(1, got / total));   // (a server may have compressed it on the way)
+  }
+  const bytes = new Uint8Array(await new Response(new Blob(chunks).stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer());
+  const head = new DataView(bytes.buffer, 0, 32), word = k => head.getUint32(4 + k * 4, true);
+  if (String.fromCharCode(...bytes.subarray(0, 4)) !== "SCRM" || word(0) !== 1 || word(1) !== N || word(2) !== FRAMES || word(3) !== FPS)
+    throw new Error("the recording doesn't match this page; re-run tools/precompute_scramble.js");
+  const recording = new Float32Array(FRAMES * N * 3), last = new Uint16Array(3 * N), TURN = 2 * Math.PI / 65536;
+  let o = 32;
+  for (let f = 0; f < FRAMES; f++) {
+    for (let c = 0; c < 3; c++, o += 2 * N) {
+      for (let i = 0; i < N; i++) {
+        const v = last[c * N + i] = (last[c * N + i] + (bytes[o + i] | bytes[o + N + i] << 8)) & 0xFFFF;
+        const k = (f * N + i) * 3 + c;
+        if (c === 2) recording[k] = v * TURN;
+        else recording[k] = v === 0x8000 ? -1000 : ((v << 16) >> 16) / 1000;   // -1000: not dropped in yet
+      }
+    }
+  }
+  const w = createWorld(SEED);          // the pieces' shapes and sizes come from the seed, not the physics
+  return { recording, at: SHOW_FRAMES * N * 3, size: w.size, reach: w.reach, outline: w.outline };
+}
+
 const HOLD_SECONDS = 4.5;             // the finished photo stays this long (real seconds)
 const PLAYBACK = 0.25;                // the show plays in slow motion: this many seconds of the recording per real second
-const app = { phase: "planning", t: 0, held: 0, job: startPlanning(1), plan: null, sprites: null };
+const app = { phase: "planning", t: 0, held: 0, job: null, plan: null, sprites: null, loaded: 0, loadFailed: false };
+loadRecording(share => { app.loaded = share; })
+  .then(plan => { if (!app.plan) app.plan = plan; })
+  .catch(err => { console.warn("Simulating the photo scramble here instead of using the recording:", err); app.loadFailed = true; });
 
 function tick(dt) {
   if (app.phase === "planning") {
-    if (photoReady) {
-      if (workOn(app.job, 14)) {
-        app.plan = app.job.plan; app.job = null;
-        app.sprites = buildSprites(app.plan);
-        app.phase = "play"; app.t = 0; app.held = 0;
-        note.classList.add("hide");
-      } else note.textContent = "🎁 Shaking the box… " + Math.round(app.job.world.step / (SHOW_STEPS + DUMP_STEPS) * 100) + "%";
+    if (!app.plan && app.loadFailed) {  // no recording: work the physics out here, a little each frame
+      app.job = app.job || startPlanning(SEED);
+      if (workOn(app.job, 14)) { app.plan = app.job.plan; app.job = null; }
     }
+    if (app.plan && photoReady) {
+      app.sprites = buildSprites(app.plan);
+      app.phase = "play"; app.t = 0; app.held = 0;
+      note.classList.add("hide");
+    } else if (app.job) note.textContent = "🎁 Shaking the box… " + Math.round(app.job.world.step / (SHOW_STEPS + DUMP_STEPS) * 100) + "%";
+    else if (!app.plan) note.textContent = "🎁 Shaking the box… " + Math.round(app.loaded * 100) + "%";
   } else if (app.t < SHOW_SECONDS) {
     app.t = Math.min(SHOW_SECONDS, app.t + dt * PLAYBACK);
     if (app.t === SHOW_SECONDS) { app.held = 0; caption.classList.add("show"); }
