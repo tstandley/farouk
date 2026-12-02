@@ -560,7 +560,8 @@ const WebGLFractal = ({ type, juliaC, pendulumC, isColored, resetTrigger, onPoin
       gl.uniform2f(p.resolutionLocation, canvas.width, canvas.height);
       
       const baseZoom = canvas.clientHeight / 2.5;
-      const invZoom = 1.0 / (baseZoom * transformRef.current.zoom);
+      const cssPerPixel = canvas.clientHeight / canvas.height;   // a canvas pixel's size in CSS pixels (changes with resolution)
+      const invZoom = cssPerPixel / (baseZoom * transformRef.current.zoom);
       
       let dynamicIter = Math.min(3500, 150 + Math.max(0, Math.log10(transformRef.current.zoom)) * 300);
       if (type === 'pendulum' && pendulumC?.maxIter !== undefined) {
@@ -1114,6 +1115,7 @@ const CanvasFractal2D = ({
     };
 
     const drawIFSBuffer = (tr) => {
+        const k = canvas.width / Math.max(1, canvas.clientWidth);   // canvas pixels per CSS pixel (the pan offset is in CSS pixels)
         const cx = canvas.width / 2;
         const cy = canvas.height / 2;
         const totalToDraw = Math.min(ifsCountRef.current, MAX_IFS_POINTS);
@@ -1131,8 +1133,8 @@ const CanvasFractal2D = ({
                 let fx = px * scale;
                 let fy = -py * scale + (4 * scale); 
                 
-                let sx = cx + (fx + tr.x) * tr.zoom;
-                let sy = cy + (fy + tr.y) * tr.zoom;
+                let sx = cx + (fx + tr.x * k) * tr.zoom;
+                let sy = cy + (fy + tr.y * k) * tr.zoom;
                 
                 ctx.rect(sx, sy, dSize, dSize);
             }
@@ -1154,8 +1156,8 @@ const CanvasFractal2D = ({
                         let fx = px * scale;
                         let fy = py * scale + (scale * 0.15); 
                         
-                        let sx = cx + (fx + tr.x) * tr.zoom;
-                        let sy = cy + (fy + tr.y) * tr.zoom;
+                        let sx = cx + (fx + tr.x * k) * tr.zoom;
+                        let sy = cy + (fy + tr.y * k) * tr.zoom;
                         ctx.rect(sx, sy, dSize, dSize);
                     }
                 }
@@ -1535,6 +1537,7 @@ const CanvasFractal2D = ({
         }
 
         const tr = transformRef.current;
+        const k = canvas.width / Math.max(1, canvas.clientWidth);   // canvas pixels per CSS pixel (the pan offset is in CSS pixels)
         
         ctx.fillStyle = '#0f172a'; 
         ctx.fillRect(0, 0, canvas.width, canvas.height);
@@ -1548,7 +1551,7 @@ const CanvasFractal2D = ({
             ctx.save();
             ctx.translate(canvas.width / 2, canvas.height / 2); 
             ctx.scale(tr.zoom, tr.zoom);
-            ctx.translate(tr.x, tr.y);
+            ctx.translate(tr.x * k, tr.y * k);
 
             if (type === 'harmonicCascade') renderHarmonicCascade();
             if (type === 'angleCascade') renderAngleCascade();

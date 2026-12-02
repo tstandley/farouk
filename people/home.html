@@ -112,7 +112,7 @@
       <span class="birthday">Bir<span class="tuck">t</span>hday</span>
       <span class="name">Farouk!</span>
     </h1>
-    <p class="sub" id="sub">Your friends each made you a little something. Pop a balloon to open a gift.</p>
+    <p class="sub" id="sub">Your friends each made you a little something. Pop a balloon to find a surprise.</p>
     <button class="pill" id="wish" type="button">Make a wish</button>
   </div>
   <button class="cake" id="cake" type="button" aria-label="Birthday cake">
@@ -310,7 +310,7 @@ function setPeople(gifts, rising = false) {
   unit = clamp(Math.min(W, H) * 0.095, 30, 68) * clamp(1.15 - 0.04 * gifts.length, 0.7, 1);
   balloons = gifts.map((gift, i) => gift.popped ? null : makeBalloon(gift, i, gifts.length, rising)).filter(Boolean);
   if (gifts.length && !balloons.length) {
-    document.getElementById("sub").textContent = "Your friends each made you a little something. You've popped every balloon, so all the gifts are in the tabs up top.";
+    document.getElementById("sub").textContent = "Your friends each made you a little something. You've popped every balloon, so all the surprises are in the tabs up top.";
     document.getElementById("tip").hidden = true;
     let seen = false;
     try { seen = localStorage.getItem(FINALE_KEY) === "1"; localStorage.setItem(FINALE_KEY, "1"); } catch {}
@@ -322,7 +322,7 @@ function setPeople(gifts, rising = false) {
 const FINALE_KEY = "farouk-card-finale";   // the main page's Reset clears this too
 let risers = [];
 function finale() {
-  document.getElementById("sub").textContent = "Every gift opened. Happy 27th, Farouk! 🎉";
+  document.getElementById("sub").textContent = "Every surprise found. Happy 27th, Farouk! 🎉";
   for (let i = 0; i < CAKE_AGE; i++) {
     risers.push({ x: rand(0.04, 0.96) * W, y: H + rand(30, H * 0.9), vy: rand(80, 140), r: unit * rand(0.34, 0.48), sway: rand(0, 6.3),
                   color: BALLOON_COLORS[i % BALLOON_COLORS.length], style: BALLOON_STYLES[(i * 3 + 1) % BALLOON_STYLES.length] });
@@ -544,7 +544,7 @@ function drawBalloon(b) {
   ctx.fillText(b.name, 0, b.of > 1 ? -r * 0.1 : 0);
   if (b.of > 1) {                     // one of several balloons from the same person
     ctx.globalAlpha = 0.8; ctx.font = `400 ${r * 0.25}px Fredoka, system-ui, sans-serif`;
-    ctx.fillText(`gift ${b.nth} of ${b.of}`, 0, r * 0.3);
+    ctx.fillText(`surprise ${b.nth} of ${b.of}`, 0, r * 0.3);
   }
   ctx.restore();
 }
@@ -772,7 +772,7 @@ function setStage(next, lit) {
     tip.textContent = "";
   } else if (next === "done") {
     const score = lit === undefined ? "" : lit === CAKE_AGE ? `All ${CAKE_AGE} candles lit! ` : `You lit ${lit} of ${CAKE_AGE} candles. `;
-    sub.textContent = score + "Your friends each made you a little something. Pop a balloon to open a gift.";
+    sub.textContent = score + "Your friends each made you a little something. Pop a balloon to find a surprise.";
     wish.textContent = "Make a wish";
     tip.textContent = "Brush a balloon's string to push it around";
     cake.setAttribute("aria-label", "Birthday cake: blow out the candles");
@@ -877,8 +877,8 @@ function finishGame() {               // the song is over: put the score up and 
   setStage("finished");
   const all = outcome.lit === CAKE_AGE;
   document.getElementById("score").textContent = all ? `All ${CAKE_AGE} candles lit!` : `${outcome.lit} of ${CAKE_AGE} candles lit`;
-  document.getElementById("scoreNote").textContent = all ? "A perfect cake. Carry on to your gifts, or play it again for fun."
-                                                         : `Play again to try for all ${CAKE_AGE}, or carry on to your gifts.`;
+  document.getElementById("scoreNote").textContent = all ? "A perfect cake. Carry on to your surprises, or play it again for fun."
+                                                         : `Play again to try for all ${CAKE_AGE}, or carry on to your surprises.`;
   burst(W / 2, H * 0.45);
   onward.focus({ preventScroll: true });
 }

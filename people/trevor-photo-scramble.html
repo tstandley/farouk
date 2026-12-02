@@ -516,14 +516,16 @@ let photoReady = false;
 
 // What the screen shows of the world: the frame with room to swing, a little air above, the caption below.
 const VIEW_HALF_WIDTH = CW / 2 + WALL + PIVOT * Math.sin(SWING_DEGREES * Math.PI / 180) + 0.4, VIEW_TOP = -10.6, VIEW_BOTTOM = 2.1;
+const ZOOM_OUT = 1.15;                // draw everything this much smaller than the tightest fit, to see more of the pour above
 const view = { cw: 1, ch: 1, dpr: 1, s: 1, ox: 0, oy: 0 };   // device px = origin + world * s
 
 function layout() {
   const dpr = Math.min(2, window.devicePixelRatio || 1);
   const cw = Math.max(1, Math.round(innerWidth * dpr)), ch = Math.max(1, Math.round(innerHeight * dpr));
   stage.width = cw; stage.height = ch;
-  const s = Math.min(cw / (2 * VIEW_HALF_WIDTH), ch / (VIEW_BOTTOM - VIEW_TOP));
-  Object.assign(view, { cw, ch, dpr, s, ox: Math.round(cw / 2), oy: Math.round(ch / 2 - (VIEW_TOP + VIEW_BOTTOM) / 2 * s) });
+  const s = Math.min(cw / (2 * VIEW_HALF_WIDTH), ch / (VIEW_BOTTOM - VIEW_TOP)) / ZOOM_OUT;
+  // The floor and caption stay at the bottom of the screen, so whatever room there is goes above, where the pieces pour in.
+  Object.assign(view, { cw, ch, dpr, s, ox: Math.round(cw / 2), oy: Math.round(ch - VIEW_BOTTOM * s) });
   caption.style.top = ((view.oy + (WALL + 0.25) * s) / dpr) + "px";
   caption.style.fontSize = Math.max(14, Math.min(44, 0.75 * s / dpr)) + "px";
 }
