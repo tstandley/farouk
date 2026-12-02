@@ -79,8 +79,7 @@
 const CW = 12;                        // inside width of the frame
 const WALL = 0.3, RAIL_HEIGHT = 24, PIVOT = 22;
 const N = 5800;                       // number of pieces (together they would cover about 5/6 of the photo)
-const HZ = 480, DT = 1 / HZ;          // physics steps per second (pieces are small and fast, so the steps are short;
-                                      // shorter steps settle collisions more cleanly, at the cost of a longer "Shaking the box…")
+const HZ = 240, DT = 1 / HZ;          // physics steps per second (pieces are small and fast, so the steps are short)
 const FPS = 60, STEPS_PER_FRAME = HZ / FPS;   // how often the recording keeps a frame
 const GRAVITY = 3;                    // weak, so the pieces fill the frame instead of lying in a heap at the bottom
 const SIZE_MIN = 0.052, SIZE_MAX = 0.078;     // half the width of a piece
@@ -594,7 +593,8 @@ function buildSprites(plan) {
 
 // phase "play": t (time in the recording) runs from 0 through the show and stops dead at
 // SHOW_SECONDS; it waits there for the hold, then runs on through the dump.
-const HOLD_SECONDS = 4.5;
+const HOLD_SECONDS = 4.5;             // the finished photo stays this long (real seconds)
+const PLAYBACK = 0.25;                // the show plays in slow motion: this many seconds of the recording per real second
 const app = { phase: "planning", t: 0, held: 0, job: startPlanning(1), plan: null, sprites: null };
 
 function tick(dt) {
@@ -608,13 +608,13 @@ function tick(dt) {
       } else note.textContent = "🎁 Shaking the box… " + Math.round(app.job.world.step / (SHOW_STEPS + DUMP_STEPS) * 100) + "%";
     }
   } else if (app.t < SHOW_SECONDS) {
-    app.t = Math.min(SHOW_SECONDS, app.t + dt);
+    app.t = Math.min(SHOW_SECONDS, app.t + dt * PLAYBACK);
     if (app.t === SHOW_SECONDS) { app.held = 0; caption.classList.add("show"); }
   } else if (app.held < HOLD_SECONDS) {
     app.held += dt;
     if (app.held >= HOLD_SECONDS) caption.classList.remove("show");
   } else {
-    app.t += dt;
+    app.t += dt * PLAYBACK;
     if (app.t >= SHOW_SECONDS + DUMP_SECONDS) app.t = 0;   // and round again
   }
   render();
