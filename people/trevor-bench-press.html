@@ -1,0 +1,385 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Bench Press</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;600;700&family=Bebas+Neue&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; }
+  body {
+    font-family: "Fredoka", system-ui, sans-serif; color: #fff; background: #222c36;
+    user-select: none; -webkit-user-select: none; touch-action: manipulation; cursor: pointer;
+  }
+  /* The whole scene always fits; the wall and floor carry on past its edges to fill any shape of page. */
+  svg { position: fixed; inset: 0; width: 100%; height: 100%; display: block; overflow: visible; }
+
+  .hud { position: fixed; left: 0; right: 0; top: 0; display: flex; justify-content: center; padding: 14px 16px 0; pointer-events: none; }
+  .board {
+    display: flex; align-items: stretch; gap: 1px; border-radius: 14px; overflow: hidden;
+    background: rgba(255,255,255,.08); box-shadow: 0 8px 24px rgba(0,0,0,.35); backdrop-filter: blur(6px);
+  }
+  .cell { padding: 8px 18px 9px; background: rgba(14, 19, 25, .72); text-align: center; min-width: 5.5rem; }
+  .cell .label { font-size: .7rem; letter-spacing: .14em; text-transform: uppercase; opacity: .55; }
+  .cell .value { font-family: "Bebas Neue", "Fredoka", sans-serif; font-size: 1.9rem; line-height: 1.05; letter-spacing: .03em; }
+  .cell.main .value { font-size: 2.9rem; color: #ffd166; }
+  .cell.main .value small { font-size: .5em; color: #fff; opacity: .7; margin-left: .1em; }
+  .title {
+    position: fixed; left: 50%; top: 104px; transform: translateX(-50%); pointer-events: none; white-space: nowrap;
+    padding: 4px 14px; border-radius: 999px; font-weight: 600; font-size: .95rem; color: #141a21; background: #ffd166;
+    box-shadow: 0 4px 12px rgba(0,0,0,.3);
+  }
+  .title.legend { background: linear-gradient(90deg, #ef3f7c, #f9a11b, #ffd166); color: #fff; text-shadow: 0 1px 0 rgba(0,0,0,.3); }
+  .hint { position: fixed; left: 0; right: 0; bottom: 14px; margin: 0; text-align: center; font-size: .95rem; opacity: .6; pointer-events: none; }
+
+  #overlay {
+    position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .5rem;
+    background: rgba(12, 16, 21, .8); backdrop-filter: blur(3px); cursor: default; text-align: center;
+  }
+  #overlay[hidden] { display: none; }
+  #overlay h1 { margin: 0; font-family: "Bebas Neue", "Fredoka", sans-serif; font-weight: 400; font-size: clamp(3rem, 12vw, 5.5rem); letter-spacing: .04em; color: #ffd166; line-height: 1; }
+  #overlay p { margin: 0; font-size: 1.15rem; max-width: 26rem; padding: 0 1rem; line-height: 1.4; }
+  #overlay button {
+    margin-top: .9rem; font: inherit; font-weight: 600; font-size: 1.15rem; padding: .6rem 2.2rem; border: 0; border-radius: 999px;
+    background: #ef3f7c; color: #fff; cursor: pointer; box-shadow: 0 6px 18px rgba(239, 63, 124, .4);
+  }
+  #overlay button:hover { background: #ff5a92; }
+
+  .toast {
+    position: fixed; left: 50%; top: 30%; transform: translate(-50%, -50%); pointer-events: none; text-align: center; white-space: nowrap;
+    font-family: "Bebas Neue", "Fredoka", sans-serif; font-size: clamp(2rem, 7vw, 3.4rem); letter-spacing: .04em; color: #ffd166;
+    text-shadow: 0 3px 0 rgba(0,0,0,.4); animation: toast 1.5s ease-out forwards;
+  }
+  .toast.big { color: #fff; font-size: clamp(2.2rem, 8vw, 4.2rem); text-shadow: 0 3px 0 #ef3f7c, 0 6px 16px rgba(0,0,0,.4); animation-duration: 2.6s; }
+  @keyframes toast { 0% { opacity: 0; transform: translate(-50%, -20%) scale(.7); } 12% { opacity: 1; transform: translate(-50%, -50%) scale(1.08); }
+                     22% { transform: translate(-50%, -50%) scale(1); } 75% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, -85%); } }
+</style>
+</head>
+<body>
+<svg id="scene" viewBox="0 0 400 300" preserveAspectRatio="xMidYMax meet" aria-label="A lifter on a bench press">
+  <defs>
+    <linearGradient id="wall" x1="0" y1="0" x2="0" y2="1" gradientUnits="objectBoundingBox"><stop offset="0" stop-color="#2b3642"/><stop offset="1" stop-color="#1d252e"/></linearGradient>
+    <linearGradient id="floor" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#22282f"/><stop offset="1" stop-color="#111519"/></linearGradient>
+    <radialGradient id="spot" gradientUnits="userSpaceOnUse" cx="200" cy="10" r="250"><stop offset="0" stop-color="#fff6d8" stop-opacity=".22"/><stop offset="1" stop-color="#fff6d8" stop-opacity="0"/></radialGradient>
+    <linearGradient id="mirror" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3c4b5a"/><stop offset="1" stop-color="#28333e"/></linearGradient>
+    <linearGradient id="steel" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#3a414a"/><stop offset=".45" stop-color="#6b7580"/><stop offset="1" stop-color="#30363e"/></linearGradient>
+    <linearGradient id="chrome" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f3f6f8"/><stop offset=".5" stop-color="#a9b3bc"/><stop offset="1" stop-color="#6f7881"/></linearGradient>
+    <linearGradient id="pad" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#b2343d"/><stop offset="1" stop-color="#7c1f27"/></linearGradient>
+    <linearGradient id="shirt" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#e5b23a"/><stop offset=".5" stop-color="#ffd166"/><stop offset="1" stop-color="#e2ab33"/></linearGradient>
+    <linearGradient id="skin" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#c58f68"/><stop offset=".5" stop-color="#e2b48c"/><stop offset="1" stop-color="#c28c65"/></linearGradient>
+    <radialGradient id="faceShade" cx=".45" cy=".35" r=".7"><stop offset="0" stop-color="#fff" stop-opacity=".18"/><stop offset="1" stop-color="#000" stop-opacity=".12"/></radialGradient>
+    <pattern id="bricks" width="60" height="40" patternUnits="userSpaceOnUse">
+      <path d="M0 .3 H60 M0 20 H60 M30 0 V20 M0 20 V40 M60 20 V40" stroke="#fff" stroke-width=".6" opacity=".07" fill="none"/></pattern>
+    <pattern id="knurl" width="3" height="3" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="3" height="3" fill="#b9c2ca"/><rect width="1.2" height="3" fill="#8c959e"/></pattern>
+  </defs>
+
+  <!-- the gym -->
+  <rect x="-1200" y="-1500" width="2800" height="1734" fill="url(#wall)"/>
+  <rect x="-1200" y="-1500" width="2800" height="1732" fill="url(#bricks)"/>
+  <text x="200" y="62" text-anchor="middle" font-family="Bebas Neue, Fredoka, sans-serif" font-size="40" letter-spacing="6" fill="#fff" opacity=".06">TWO_PLATES'S GYM</text>
+  <rect x="-1200" y="232" width="2800" height="80" fill="url(#floor)"/>
+  <path d="M-1200 232 H1600" stroke="#3a444f" stroke-width="1.2"/>
+  <rect x="-60" y="-240" width="520" height="500" fill="url(#spot)"/>
+  <ellipse cx="200" cy="262" rx="150" ry="14" fill="#000" opacity=".35"/>
+
+  <!-- the rack (back), the bench, the lifter -->
+  <g id="rack">
+    <rect x="102" y="58" width="11" height="196" rx="2" fill="url(#steel)"/><rect x="287" y="58" width="11" height="196" rx="2" fill="url(#steel)"/>
+    <g fill="#1b2026" opacity=".8" id="holes"></g>
+    <path d="M96 254 h23 v6 h-23z M281 254 h23 v6 h-23z" fill="#2b3138"/>
+    <path d="M113 80 h10 a4 4 0 0 1 4 4 v6 h-4 v-4 h-10z M287 80 h-10 a4 4 0 0 0 -4 4 v6 h4 v-4 h10z" fill="#4b545e"/>   <!-- J-hooks -->
+  </g>
+  <rect x="146" y="212" width="108" height="30" rx="10" fill="url(#pad)"/>
+  <rect x="190" y="242" width="20" height="16" fill="#2b3138"/><rect x="160" y="256" width="80" height="6" rx="3" fill="#2b3138"/>
+
+  <g id="lifter">
+    <g id="arms" stroke-linecap="round" stroke-linejoin="round" fill="none"></g>
+    <!-- an athletic build: broad shoulders tapering in, in a fitted shirt -->
+    <path d="M196 226 h8 c3 0 5 2 5 5 v10 l14 3 c-8 4 -38 4 -46 0 l14 -3 v-10 c0 -3 2 -5 5 -5z" fill="#c08a64"/>   <!-- neck and traps -->
+    <path d="M156 300 C152 284 140 266 140 254 C140 246 150 242 162 241 C176 240 188 241 200 241 C212 241 224 240 238 241 C250 242 260 246 260 254 C260 266 248 284 244 300 Z" fill="url(#shirt)"/>
+    <path d="M147 262 C152 276 158 288 160 300 M253 262 C248 276 242 288 240 300" stroke="#c48d22" stroke-width="5" fill="none" opacity=".35" stroke-linecap="round"/>   <!-- the sides, in shadow -->
+    <path d="M186 241 Q200 252 214 241" stroke="#c48d22" stroke-width="3" fill="none" stroke-linecap="round"/>   <!-- collar -->
+    <path d="M164 258 Q182 272 198 264 M202 264 Q218 272 236 258" stroke="#c48d22" stroke-width="1.6" fill="none" stroke-linecap="round" opacity=".55"/>   <!-- chest -->
+    <path d="M200 266 V298" stroke="#c48d22" stroke-width="1.2" opacity=".3"/>
+    <g id="head">
+      <!-- drawn after Farouk: a longer face, short cropped hair, a full trimmed beard, thin metal glasses and a big smile -->
+      <ellipse cx="177.5" cy="209" rx="4.5" ry="7" fill="#c99470"/><ellipse cx="222.5" cy="209" rx="4.5" ry="7" fill="#c99470"/>
+      <path d="M178 201 C178 185 189 177 200 177 C211 177 222 185 222 201 C222 223 215 238 200 241 C185 238 178 223 178 201 Z" fill="#dcaa82"/>
+      <path d="M178 201 C178 185 189 177 200 177 C211 177 222 185 222 201 C222 223 215 238 200 241 C185 238 178 223 178 201 Z" fill="url(#faceShade)"/>
+      <g id="blush" fill="#e07a72" opacity="0"><ellipse cx="187" cy="214" rx="4.5" ry="2.6"/><ellipse cx="213" cy="214" rx="4.5" ry="2.6"/></g>
+      <!-- short, close-cropped hair with a little texture on top -->
+      <path d="M178.5 202 C177 186 186 174 200 174 C214 174 223 186 221.5 202 C220.5 195 219 191 216 188.5 C211 186.5 205 186 200 186.2 C195 186 189 186.5 184 188.5 C181 191 179.5 195 178.5 202 Z" fill="#1e1510"/>
+      <path d="M187 180 q2 -2 4 0 M195 178 q2 -2 4 0 M203 178.5 q2 -2 4 0 M211 180.5 q2 -2 4 0 M191 183.5 q2 -2 4 0 M199 182.5 q2 -2 4 0 M207 183.5 q2 -2 4 0" stroke="#3d2c22" stroke-width="1.1" fill="none" stroke-linecap="round"/>
+      <!-- a full beard, trimmed, from the sideburns round the jaw and a little below the chin, joined to the moustache -->
+      <path d="M178.3 205 C178.5 226 187 241.5 200 242.5 C213 241.5 221.5 226 221.7 205 C220.5 212 218.5 216.5 215 219 C211 221.5 208 221 200 221 C192 221 189 221.5 185 219 C181.5 216.5 179.5 212 178.3 205 Z" fill="#2a1e17"/>
+      <path d="M188 223.4 C192 220.2 208 220.2 212 223.4 C208 222.4 192 222.4 188 223.4 Z" fill="#2a1e17"/>
+      <g id="eyes">
+        <path d="M186 205 Q190 201.5 194.5 205 Q190 207.5 186 205 Z M205.5 205 Q210 201.5 214 205 Q210 207.5 205.5 205 Z" fill="#fff"/>
+        <circle cx="190.3" cy="204.8" r="2.1" fill="#3b2418"/><circle cx="209.8" cy="204.8" r="2.1" fill="#3b2418"/>
+        <circle cx="191" cy="204" r=".7" fill="#fff"/><circle cx="210.5" cy="204" r=".7" fill="#fff"/>
+        <path d="M185.5 204.8 Q190 200.8 195 204.6 M205 204.6 Q210 200.8 214.5 204.8" stroke="#1e1510" stroke-width="1.2" fill="none" stroke-linecap="round"/>
+      </g>
+      <path id="brows" d="" fill="#1e1510"/>
+      <path d="M199 206 L198 214 Q200 216.5 203 214.8" stroke="#a8714c" stroke-width="1.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>   <!-- nose -->
+      <path id="mouth" d="" fill="#fff" stroke="#6e3326" stroke-width="1.3" stroke-linejoin="round"/>
+      <!-- thin metal glasses with a double bridge -->
+      <g fill="#fff" fill-opacity=".1" stroke="#c8b07a" stroke-width="1.15">
+        <path d="M182 199.5 Q182 197.5 184.5 197.5 H195 Q197.5 197.5 197.5 200 Q197.5 207 194 210.5 Q190 213 185.5 211 Q182 208.5 182 199.5 Z"/>
+        <path d="M218 199.5 Q218 197.5 215.5 197.5 H205 Q202.5 197.5 202.5 200 Q202.5 207 206 210.5 Q210 213 214.5 211 Q218 208.5 218 199.5 Z"/>
+        <path d="M197.5 202 Q200 200.5 202.5 202 M196.5 198.2 H203.5 M182 200 L178.5 199.5 M218 200 L221.5 199.5" fill="none"/>
+      </g>
+      <path d="M185 200.5 l3 0 M205 200.5 l3 0" stroke="#fff" stroke-width=".9" opacity=".6" stroke-linecap="round"/>   <!-- glints on the lenses -->
+      <g id="sweat" opacity="0"><path d="M222 188 q3.5 7 0 9.5 q-3.5 -2.5 0 -9.5z" fill="#bfe6ff"/><circle cx="221.2" cy="194.5" r=".9" fill="#fff"/></g>
+    </g>
+  </g>
+
+  <!-- the bar and plates, and the fists that hold it -->
+  <g id="bar"></g>
+  <g id="fists"></g>
+  <g id="puffs"></g>
+
+  <!-- how far up the bar is, and how long is left for this rep -->
+  <g transform="translate(352 86)">
+    <rect x="0" y="0" width="8" height="114" rx="4" fill="rgba(255,255,255,.1)"/>
+    <rect id="lift" x="0" y="114" width="8" height="0" rx="4" fill="#ffd166"/>
+    <path d="M-4 0 h16" stroke="#fff" stroke-width="1.5" opacity=".5"/>
+    <text x="4" y="-6" text-anchor="middle" font-size="7" fill="#fff" opacity=".5" font-family="Fredoka, sans-serif">TOP</text>
+  </g>
+  <g transform="translate(40 86)">
+    <circle cx="4" cy="12" r="11" fill="none" stroke="rgba(255,255,255,.12)" stroke-width="3.5"/>
+    <circle id="clock" cx="4" cy="12" r="11" fill="none" stroke="#7bd389" stroke-width="3.5" stroke-linecap="round"
+            stroke-dasharray="69.1" stroke-dashoffset="0" transform="rotate(-90 4 12)"/>
+    <text id="secs" x="4" y="15.5" text-anchor="middle" font-size="9.5" fill="#fff" font-family="Fredoka, sans-serif" font-weight="600">8</text>
+  </g>
+</svg>
+
+<div class="hud"><div class="board">
+  <div class="cell"><div class="label">Reps</div><div class="value" id="reps">0</div></div>
+  <div class="cell main"><div class="label">On the bar</div><div class="value"><span id="weight">95</span><small>lb</small></div></div>
+  <div class="cell"><div class="label">Best</div><div class="value" id="best">—</div></div>
+</div></div>
+<div class="title" id="title">Warm-up Set</div>
+<p class="hint" id="hint">Tap, click or mash Space to push!</p>
+<div id="overlay" hidden>
+  <h1 id="endTitle">Spotter!</h1>
+  <p id="endText"></p>
+  <button id="again" type="button">Go again</button>
+</div>
+
+<script>
+"use strict";
+// Trevor's gift: a bench press button-masher. Every tap pushes the bar up and the weight pulls it back
+// down. Lock it out within the time limit and the next plate goes on. Two plates (225 lb) is the big
+// milestone: steady tapping at about 9 a second gets you there, and going past it takes nearer 11 a second.
+
+const LADDER = [95, 115, 135, 155, 175, 185, 195, 205, 215, 225];     // then 10 lb at a time
+const weightAt = n => n < LADDER.length ? LADDER[n] : 225 + 10 * (n - LADDER.length + 1);
+const TWO_PLATES = 225, REP_SECONDS = 8;
+const PUSH = 0.09;                    // how far one tap moves the bar (the whole press is 1)
+// Taps per second it takes just to hold a weight still: climbing gently to about 7 at 225, then steeply.
+const holdRate = w => 1 + 6.1 * ((Math.min(w, TWO_PLATES) - 95) / 130) ** 1.3 + 2 * Math.max(0, w - TWO_PLATES) / 10;
+const TITLES = [[95, "Warm-up Set"], [135, "One Plate"], [155, "Getting Warm"], [185, "Gym Regular"], [205, "Serious Business"],
+                [225, "Two Plates"], [235, "Beast Mode"], [245, "Hammer Strength Legend"], [255, "Birthday Beast"],
+                [275, "Physically Impossible"], [315, "Please Stop"]];
+const titleFor = w => TITLES.filter(([at]) => w >= at).pop()[1];
+const PLATES = [[45, 74, "#2f6fd6", "#245bb3"], [35, 64, "#f2b81d", "#cf9a10"], [25, 54, "#3fae5a", "#2f8c47"],
+                [10, 40, "#eef1f4", "#c5ccd3"], [5, 32, "#e04848", "#b83535"], [2.5, 26, "#9aa4ae", "#7c858e"]];
+const CHEST = 196, LOCKOUT = 86;      // where the bar is at the bottom and top of the press, in the drawing
+
+const $ = id => document.getElementById(id);
+const BEST_KEY = "trevor-bench-press-best";
+let best = 0;
+try { best = +localStorage.getItem(BEST_KEY) || 0; } catch {}
+
+// The holes up each upright of the rack.
+$("holes").innerHTML = Array.from({ length: 18 }, (_, k) => `<circle cx="107.5" cy="${66 + k * 10}" r="1.4"/><circle cx="292.5" cy="${66 + k * 10}" r="1.4"/>`).join("");
+
+let step, weight, height, speed, reps, repStart, racking, over, strain = 0, shake = 0, puffs = [];
+function reset() {
+  step = 0; weight = weightAt(0); height = 0; speed = 0; reps = 0; racking = 0; over = false;
+  repStart = performance.now() / 1000;
+  $("overlay").hidden = true;
+  showStats();
+}
+
+// ── Sound: a plate clank for each lockout, and a fanfare for going past two plates ──
+let audio = null;
+function tone(freqs, type, level, seconds, delay = 0) {
+  try {
+    audio = audio || new (window.AudioContext || window.webkitAudioContext)();
+    const t = audio.currentTime + delay, out = audio.createGain();
+    out.gain.setValueAtTime(0.0001, t); out.gain.exponentialRampToValueAtTime(level, t + 0.006); out.gain.exponentialRampToValueAtTime(0.0001, t + seconds);
+    out.connect(audio.destination);
+    for (const f of freqs) { const o = audio.createOscillator(); o.type = type; o.frequency.value = f; o.connect(out); o.start(t); o.stop(t + seconds + 0.05); }
+  } catch {}
+}
+const clank = heavy => tone(heavy ? [98, 147, 233] : [175, 262, 392], "square", 0.08, 0.45);
+const fanfare = () => [[523, 0], [659, 0.12], [784, 0.24], [1047, 0.4]].forEach(([f, d]) => tone([f, f * 1.5], "triangle", 0.12, 0.5, d));
+
+// ── Input ──
+function push() {
+  if (over) return;
+  try { audio?.resume(); } catch {}
+  if (racking) return;                // the bar is on its way back down to the chest
+  speed += PUSH * 6;                  // each tap is a shove that dies away over about a sixth of a second
+}
+addEventListener("pointerdown", e => { if (!e.target.closest("#overlay")) push(); });
+addEventListener("keydown", e => {
+  if (e.repeat) return;
+  if (e.code === "Space" || e.code === "Enter") { e.preventDefault(); if (over) reset(); else push(); }
+});
+$("again").addEventListener("click", reset);
+
+// ── The lift ──
+function lockout(now) {
+  reps++;
+  const lifted = weight, firstTime = lifted > TWO_PLATES && lifted > best && best <= TWO_PLATES;
+  if (lifted > best) { best = lifted; try { localStorage.setItem(BEST_KEY, best); } catch {} }
+  step++; weight = weightAt(step);
+  shake = Math.min(1, 0.35 + lifted / 400);
+  for (let k = 0; k < 14; k++) puffs.push({ x: 200 + (k % 2 ? 1 : -1) * 60 + (Math.random() - 0.5) * 10, y: LOCKOUT, vx: (Math.random() - 0.5) * 50, vy: -Math.random() * 30 - 10, life: 1 });
+  if (lifted > TWO_PLATES && (firstTime || lifted === TWO_PLATES + 10)) { fanfare(); toast("Beyond two plates!", true); }
+  else if (lifted === TWO_PLATES) { clank(true); toast("Two plates! 💪", true); }
+  else { clank(lifted >= 205); toast(titleFor(weight) !== titleFor(lifted) ? titleFor(weight) : "Lockout!"); }
+  racking = now;                      // a moment at the top, then the bar comes back down for the next rep
+  showStats();
+}
+function fail() {
+  over = true;
+  const lifted = step ? weightAt(step - 1) : 0;
+  $("endTitle").textContent = "Spotter!";
+  $("endText").textContent = !reps ? `${weight} lb didn't budge. Mash faster!`
+    : lifted > TWO_PLATES ? `${lifted} lb, past two plates. Absolute unit. Best ever: ${best} lb.`
+    : lifted === TWO_PLATES ? `225 lb: two plates! Going past it is very, very hard. Best ever: ${best} lb.`
+    : `You pressed ${lifted} lb: "${titleFor(lifted)}". Best ever: ${best} lb.`;
+  $("overlay").hidden = false;
+  $("again").focus();
+}
+function toast(text, big) {
+  const t = document.createElement("div");
+  t.className = "toast" + (big ? " big" : ""); t.textContent = text;
+  document.body.appendChild(t);
+  setTimeout(() => t.remove(), big ? 2700 : 1600);
+}
+function showStats() {
+  $("weight").textContent = weight;
+  $("title").textContent = titleFor(weight);
+  $("title").classList.toggle("legend", weight > TWO_PLATES);
+  $("reps").textContent = reps;
+  $("best").textContent = best || "—";
+}
+
+// ── Drawing ──
+function platesPerSide(w) {
+  let left = (w - 45) / 2;            // the bar itself is 45 lb
+  const out = [];
+  for (const [lb, h, color, rim] of PLATES) while (left >= lb - 1e-9) { out.push({ lb, h, color, rim }); left -= lb; }
+  return out;
+}
+function drawBar(now) {
+  const jitter = strain > 0.55 ? (strain - 0.55) * 2.2 : 0;                 // a heavy bar trembles
+  const jx = (Math.random() - 0.5) * jitter, jy = (Math.random() - 0.5) * jitter + shake * Math.sin(now * 60) * 2;
+  const y = CHEST + (LOCKOUT - CHEST) * height + jy;
+  const bend = Math.min(10, (weight - 45) / 30) * (0.5 + 0.5 * strain);    // the ends droop under load
+  const sagAt = x => bend * ((x - 200) / 190) ** 2;
+  const plates = platesPerSide(weight), thick = Math.max(4.5, Math.min(11, 80 / Math.max(1, plates.length)));
+  let svg = "";
+  // the shaft: a smooth middle, knurled where the hands go, then the thicker sleeves past the collars
+  const shaft = (x1, x2, h, fill) => `<path d="M${x1 + jx} ${y + sagAt(x1) - h / 2} L${x2 + jx} ${y + sagAt(x2) - h / 2} L${x2 + jx} ${y + sagAt(x2) + h / 2} L${x1 + jx} ${y + sagAt(x1) + h / 2} Z" fill="${fill}"/>`;
+  svg += shaft(96, 304, 4.2, "url(#chrome)") + shaft(120, 165, 4.2, "url(#knurl)") + shaft(235, 280, 4.2, "url(#knurl)");
+  svg += shaft(14, 92, 6.5, "url(#chrome)") + shaft(308, 386, 6.5, "url(#chrome)");
+  for (const side of [-1, 1]) {
+    const cx = 200 + side * 104;      // the collar; plates stack outwards from it
+    svg += `<rect x="${cx - 4 + jx}" y="${y + sagAt(cx) - 7}" width="8" height="14" rx="2" fill="#4b545e"/>`;
+    let x = cx + side * 5;
+    for (const p of plates) {
+      const px = (side < 0 ? x - thick : x) + jx, mid = px + thick / 2, py = y + sagAt(mid);
+      svg += `<rect x="${px.toFixed(1)}" y="${(py - p.h / 2).toFixed(1)}" width="${(thick - 0.8).toFixed(1)}" height="${p.h}" rx="2.5" fill="${p.color}" stroke="${p.rim}" stroke-width="1.2"/>`;
+      svg += `<rect x="${(px + 1.2).toFixed(1)}" y="${(py - p.h / 2 + 3).toFixed(1)}" width="1.4" height="${p.h - 6}" rx=".7" fill="#fff" opacity=".28"/>`;
+      x += side * thick;
+    }
+    svg += `<rect x="${(side < 0 ? 12 : 384) + jx}" y="${y + sagAt(side < 0 ? 14 : 386) - 4.5}" width="4" height="9" rx="1.5" fill="#8c959e"/>`;   // end cap
+  }
+  $("bar").innerHTML = svg;
+
+  // the arms reach from the shoulders to the bar, elbows bowing outwards when the bar is low
+  const L = 80;
+  let arms = "", fists = "";
+  for (const side of [-1, 1]) {
+    const sx = 200 + side * 46, sy = 250, hx = 200 + side * 58 + jx, hy = y + sagAt(200 + side * 58) + 5;
+    const dx = hx - sx, dy = hy - sy, d = Math.min(Math.hypot(dx, dy), 2 * L - 0.01), out = Math.sqrt(L * L - d * d / 4);
+    const mx = (sx + hx) / 2 + side * out * Math.abs(dy) / d, my = (sy + hy) / 2 + out * Math.abs(dx) / d * 0.3;
+    const pump = 1 + strain * 0.12;   // the arms swell a little with effort
+    const ux = mx - sx, uy = my - sy, ul = Math.hypot(ux, uy) || 1, nx = -uy / ul * side, ny = ux / ul * side;   // along and across the upper arm
+    const bx = sx + ux * 0.55 + nx * 3.5, by = sy + uy * 0.55 + ny * 3.5;            // where the biceps bulges
+    const f = n => n.toFixed(1);
+    arms += `<path d="M${f(mx)} ${f(my)} L${f(hx)} ${f(hy + 6)}" stroke="#b07a55" stroke-width="${16 * pump}"/>`;
+    arms += `<path d="M${f(mx)} ${f(my)} L${f(hx)} ${f(hy + 6)}" stroke="url(#skin)" stroke-width="${13 * pump}"/>`;
+    arms += `<path d="M${sx} ${sy} L${f(mx)} ${f(my)}" stroke="#b07a55" stroke-width="${22 * pump}"/>`;
+    arms += `<path d="M${sx} ${sy} L${f(mx)} ${f(my)}" stroke="#dcaa82" stroke-width="${19 * pump}"/>`;
+    arms += `<circle cx="${f(bx)}" cy="${f(by)}" r="${f(10.5 * pump)}" fill="#dcaa82" stroke="none"/>`;
+    arms += `<path d="M${f(bx - ux / ul * 6)} ${f(by - uy / ul * 6)} L${f(bx + ux / ul * 6)} ${f(by + uy / ul * 6)}" stroke="#ecc39f" stroke-width="${3.5 * pump}" opacity=".8"/>`;   // a highlight on the muscle
+    arms += `<circle cx="${sx}" cy="${sy - 2}" r="${f(15 * pump)}" fill="#dcaa82" stroke="none"/>`;   // the shoulder
+    arms += `<path d="M${sx - side * 4} ${sy + 4} L${f(sx + ux * 0.3)} ${f(sy + uy * 0.3)}" stroke="#ffd166" stroke-width="${f(27 * pump)}"/>`;   // a tight short sleeve
+    arms += `<path d="M${f(sx + ux * 0.3 - nx * 13 * pump)} ${f(sy + uy * 0.3 - ny * 13 * pump)} L${f(sx + ux * 0.3 + nx * 13 * pump)} ${f(sy + uy * 0.3 + ny * 13 * pump)}" stroke="#c48d22" stroke-width="1.6" opacity=".7"/>`;
+    fists += `<rect x="${(hx - 9).toFixed(1)}" y="${(hy - 11).toFixed(1)}" width="18" height="15" rx="6" fill="#dcaa82" stroke="#b07a55" stroke-width="1.2"/>`;
+    fists += `<path d="M${(hx - 6).toFixed(1)} ${(hy - 5).toFixed(1)} h12 M${(hx - 6).toFixed(1)} ${(hy - 1).toFixed(1)} h12" stroke="#b07a55" stroke-width="1" opacity=".7"/>`;
+  }
+  $("arms").innerHTML = arms;
+  $("fists").innerHTML = fists;
+
+  // the face: an easy grin, then a focused smirk, then gritted teeth with flushed cheeks and a bead of sweat
+  const s = strain;
+  const BROWS = "M183.5 197.5 Q189 195.5 195.5 196.8 L195.5 199 Q189 197.8 183.5 199.6 Z M204.5 196.8 Q211 195.5 216.5 197.5 L216.5 199.6 Q211 197.8 204.5 199 Z";
+  const FROWN = "M183.5 196 Q190 196.5 196 199 L195.5 201 Q189 198.5 183.5 198 Z M204 199 Q210 196.5 216.5 196 L216.5 198 Q211 198.5 204.5 201 Z";
+  $("mouth").setAttribute("d", s < 0.3 ? "M188.5 226 Q200 236.5 211.5 226 Q200 228.8 188.5 226 Z"       // his big smile
+                             : s < 0.65 ? "M191.5 227 Q200 232.5 208.5 227 Q200 228.6 191.5 227 Z"   // a game grin
+                             : "M190 226.5 Q200 225.5 210 226.5 L209.5 230.5 Q200 231.8 190.5 230.5 Z");   // gritted teeth
+  $("brows").setAttribute("d", s < 0.65 ? BROWS : FROWN);
+  $("eyes").setAttribute("transform", s >= 0.65 ? "translate(200 205) scale(1 .55) translate(-200 -205)" : "");
+  $("blush").setAttribute("opacity", Math.max(0, (s - 0.35) * 0.8).toFixed(2));
+  $("sweat").setAttribute("opacity", Math.max(0, (s - 0.55) * 2.2).toFixed(2));
+  $("head").setAttribute("transform", jitter ? `translate(${((Math.random() - 0.5) * jitter * 0.6).toFixed(2)} 0)` : "");
+
+  // chalk puffs from the lockout
+  $("puffs").innerHTML = puffs.map(p => `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${(3 + (1 - p.life) * 7).toFixed(1)}" fill="#fff" opacity="${(p.life * 0.45).toFixed(2)}"/>`).join("");
+}
+
+let last = performance.now() / 1000;
+function frame(ms) {
+  const now = ms / 1000, dt = Math.min(0.05, now - last);
+  last = now;
+  if (!over) {
+    if (racking) {                    // a pause at the top, then the bar comes down for the next rep
+      if (now - racking > 0.55) height = Math.max(0, height - dt * 2.4);
+      if (height === 0) { racking = 0; repStart = now; speed = 0; }
+    } else {
+      height += (speed - holdRate(weight) * PUSH) * dt;    // the weight sinks unless the taps keep up
+      speed *= Math.exp(-6 * dt);
+      if (height <= 0) height = 0;
+      if (height >= 1) { height = 1; lockout(now); }
+      else if (now - repStart > REP_SECONDS) fail();
+    }
+    const goal = racking ? 0.15 : Math.min(1, holdRate(weight) / 8 + (speed > 0.3 ? 0.2 : 0));
+    strain += (goal - strain) * Math.min(1, dt * 4);
+    const left = racking ? 1 : Math.max(0, 1 - (now - repStart) / REP_SECONDS);
+    $("clock").setAttribute("stroke-dashoffset", (69.1 * (1 - left)).toFixed(1));
+    $("clock").setAttribute("stroke", left > 0.5 ? "#7bd389" : left > 0.25 ? "#ffd166" : "#ef3f7c");
+    $("secs").textContent = Math.ceil(left * REP_SECONDS);
+    $("lift").setAttribute("y", (114 * (1 - height)).toFixed(1));
+    $("lift").setAttribute("height", (114 * height).toFixed(1));
+  }
+  shake = Math.max(0, shake - dt * 2.5);
+  for (const p of puffs) { p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 20 * dt; p.life -= dt * 1.4; }
+  puffs = puffs.filter(p => p.life > 0);
+  drawBar(now);
+  requestAnimationFrame(frame);
+}
+reset();
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
