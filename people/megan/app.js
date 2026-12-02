@@ -10,6 +10,8 @@
   const ROASTS = ["Light", "Medium-light", "Medium", "Medium-dark", "Dark"];
   const AMOUNTS = { little: "a little", some: "some", lot: "a lot" };
   const BEAN_ICON = '<svg viewBox="0 0 24 24" width="16" height="16"><ellipse cx="12" cy="12" rx="7" ry="10" fill="currentColor" transform="rotate(30 12 12)"/><path d="M15.5 4.5c-4 4-1 8-3.5 10.5s-2 3.5-3.5 4.5" fill="none" stroke="var(--crease)" stroke-width="1.8"/></svg>';
+  // A bag of coffee: a pouch with a folded top and a bean on the front.
+  const BAG_ICON = '<svg viewBox="0 0 24 24" width="16" height="16"><path d="M6.4 7 7.3 2.5h9.4l.9 4.5 1.4 13.2a1.6 1.6 0 0 1-1.6 1.8H6.6a1.6 1.6 0 0 1-1.6-1.8z" fill="currentColor"/><path d="M6.4 7h11.2" stroke="var(--crease)" stroke-width="1.3"/><ellipse cx="12" cy="14.6" rx="2.5" ry="3.6" transform="rotate(25 12 14.6)" fill="var(--crease)"/><path d="M13.1 11.5c-1.5 1.3-.5 2.9-1.3 3.9s-.8 1.4-1.4 1.8" fill="none" stroke="currentColor" stroke-width=".9"/></svg>';
 
   const S = {
     places: new Map(), posts: new Map(),
@@ -17,8 +19,7 @@
     shop: null,      // place open in the Coffee Shops panel
     bean: null,      // beans open in the Beans panel
     beanFrom: null,  // Beans list narrowed to one place id, or "online"
-    pourBean: "",    // Pours list narrowed to one bean id, or "none"
-    pourMachine: "", // Pours list narrowed to one machine (lower-cased name), or "none"
+    pourMachine: "", // machine shown on the Pours tab (lower-cased name, or "none" for pours with no machine); "" = none selected
     nearbyOn: false, nearby: [], nearbyNote: "", moved: false, candidate: null,
     lastBackup: null, nudgeOff: false, noticeOff: false, storageProblem: "",
     emoji: {},       // a person's chosen emoji, by lower-cased name
@@ -1298,17 +1299,18 @@
 
   // ── Machines: the best settings found on each one ──
 
-  const machineKey = p => (p.machine || "").trim().toLowerCase();
+  const machineKey = p => (p.machine || "").trim().toLowerCase() || "none";
+  // Every machine pours were made on, most used first; pours with no machine noted are grouped last.
   function allMachines() {
     const seen = new Map();
     for (const p of postsOf("pour")) {
       const key = machineKey(p);
-      if (!key) continue;
-      const entry = seen.get(key) || { key, name: p.machine.trim(), pours: [] };
+      const entry = seen.get(key) || { key, name: key === "none" ? "No machine noted" : p.machine.trim(), pours: [] };
       entry.pours.push(p);
       seen.set(key, entry);
     }
-    return [...seen.values()].sort((a, b) => b.pours.length - a.pours.length || a.name.localeCompare(b.name));
+    return [...seen.values()].sort((a, b) => (a.key === "none") - (b.key === "none") ||
+      b.pours.length - a.pours.length || a.name.localeCompare(b.name));
   }
   // The highest-rated pour for each bean (the newest one on a tie), best first.
   function topPourPerBean(pours) {
@@ -1344,76 +1346,101 @@
     return items.length ? h("div.settings", items) : h("div.muted", "No settings recorded.");
   }
 
-  function machineCards(machines) {
-    return h("div.machines", machines.map(m => {
-      const tops = topPourPerBean(m.pours);
-      const on = S.pourMachine === m.key;
-      return button(".card.machine" + (on ? ".on" : ""), [
-        h("div.machine-head", h("h3", m.name), h("span.muted", plural(m.pours.length, "pour"))),
-        tops.length
-          ? [h("div.muted", `Best settings · from the top pour of ${plural(tops.length, "bean")}`), settingsView(averageSettings(tops))]
-          : h("div.muted", "Rate pours made with logged beans to see the best settings."),
-      ], () => { S.pourMachine = on ? "" : m.key; renderPours(); }, { "aria-pressed": String(on) });
-    }));
+  // The selected machine's best settings, averaged over the top pour of each bean made on it.
+  function machineSummary(m) {
+    const tops = topPourPerBean(m.pours);
+    return h("div.machine-summary",
+      h("div.muted", plural(m.pours.length, "pour") + (tops.length ? ` · best settings, from the top pour of ${plural(tops.length, "bean")}` : "")),
+      tops.length ? settingsView(averageSettings(tops)) : h("div.muted", "Rate pours made with logged beans to see the best settings."));
   }
 
-  // The top pour for each bean on the chosen machine, as a sideways-scrolling row of small cards
-  // about three quarters as tall as the machine's card.
-  let stripSizer = null;
-  function bestStrip(machine) {
-    const tops = topPourPerBean(machine.pours);
-    if (!tops.length) return h("p.muted.strip-note", `No rated pours with logged beans on ${machine.name} yet.`);
-    let timer;
-    const strip = h("div.best-strip", {
-      onscroll: () => {
-        strip.classList.add("scrolling");
-        clearTimeout(timer);
-        timer = setTimeout(() => strip.classList.remove("scrolling"), 900);
-      },
-    }, tops.map(p => {
-      const bean = S.posts.get(p.beanId);
-      return h("div.card.mini", { title: bean.roaster ? `${bean.name} · ${bean.roaster}` : bean.name },
-        h("div.mini-head",
-          p.photoIds.length ? photoImg(p.photoIds[0], ".thumb") : h("div.thumb", { innerHTML: BEAN_ICON }),
-          h("div.body",
-            button(".link.name", bean.name, () => openBean(bean.id)),
-            h("div.line", stars(p.rating), " ", [p.drink, fmtDate(p.date, true)].filter(Boolean).join(" · ")))),
-        settingsView(p));
-    }));
-    return strip;
+  // ── Pours tab: machine, then each bean's best pour on the left; a notepad of every other pour on the right ──
+
+  // A machine's pours grouped by bean. Each group's best pour is its highest rated (the newest on a tie),
+  // or simply the newest while none are rated. Best-rated beans come first; pours with no beans go last.
+  function beanGroups(pours) {
+    const groups = new Map();
+    for (const p of pours) {
+      const key = S.posts.has(p.beanId) ? p.beanId : "none";
+      if (!groups.has(key)) groups.set(key, { key, bean: S.posts.get(p.beanId) || null, pours: [] });
+      groups.get(key).pours.push(p);
+    }
+    for (const g of groups.values()) {
+      g.best = g.pours.reduce((best, p) => (p.rating != null && (best.rating == null || p.rating > best.rating) ? p : best), g.pours[0]);
+    }
+    return [...groups.values()].sort((a, b) => (a.key === "none") - (b.key === "none") ||
+      (b.best.rating ?? -1) - (a.best.rating ?? -1) || a.bean.name.localeCompare(b.bean.name));
+  }
+
+  const amountText = (name, key) => name + (key ? ` (${AMOUNTS[key]})` : "");
+  const pourExtrasText = p => [p.milk && p.milk.type && amountText(p.milk.type + " milk", p.milk.amount),
+    ...(p.additions || []).map(a => amountText(a.name, a.amount))].filter(Boolean).join(", ");
+
+  const machineLabel = p => (p.machine || "").trim() || "no noted machine";
+
+  // machine is null when none is selected: the bean's best pour is then its best on any machine.
+  function bestPourCard(g, machine) {
+    const p = g.best, rated = p.rating != null;
+    const where = machine ? " on " + (machine.key === "none" ? "no noted machine" : machine.name) : "";
+    return h("div.card.best-pour",
+      h("div.best-head",
+        g.bean ? h("span.thumb", { innerHTML: BEAN_ICON }) : h("span.thumb", "☕"),
+        h("div.body",
+          h("div.name", g.bean ? button(".link", g.bean.name, () => openBean(g.bean.id)) : "Beans not recorded",
+            g.bean && g.bean.example && h("span.badge", "Example")),
+          h("div.line", [g.bean && g.bean.roaster, plural(g.pours.length, "pour") + where].filter(Boolean).join(" · "))),
+        p.photoIds.length > 0 && button(".best-photo", photoImg(p.photoIds[0]), () => lightbox(p.photoIds, 0), { "aria-label": "Open photos" })),
+      h("div.best-label", rated ? "Best pour" : "Latest pour · not rated yet"),
+      h("div.best-meta", rated && stars(p.rating), " ", [p.drink, fmtDate(p.date), !machine && "on " + machineLabel(p)].filter(Boolean).join(" · ")),
+      settingsView(p),
+      pourExtrasText(p) && h("div.muted", pourExtrasText(p)),
+      p.notes && h("p.notes", p.notes),
+      p.nextTime && h("p.notes", h("strong", "Next time: "), p.nextTime),
+      peopleChips(p.people),
+      h("div.actions", button(".btn.small", "Edit", () => editPour(p))));
+  }
+
+  // One pour in the brew log: when, how it was brewed, and who with. No photos, ratings or notes here.
+  // With no machine selected, the details also say which machine it was made on.
+  function noteEntry(p, showMachine) {
+    const details = [p.drink, p.doseG != null && `${p.doseG} g`, p.timeS != null && `${p.timeS} s`, p.grind && `grind ${p.grind}`,
+      pourExtrasText(p), showMachine && "on " + machineLabel(p)].filter(Boolean).join(" · ");
+    return h("li.note-entry",
+      h("span.note-bean", { innerHTML: BEAN_ICON, "aria-hidden": "true" }),
+      h("div.note-line", h("strong", fmtDate(p.date)), p.example && h("span.badge", "Example"),
+        button(".link.note-edit", "edit", () => editPour(p))),
+      details && h("div.note-detail", details),
+      p.people && p.people.length > 0 && h("div.note-detail", "with ", p.people.map((name, i) => [i ? ", " : "", withIcon(name)])));
   }
 
   function renderPours() {
-    const beans = postsOf("bean");
     const machines = allMachines();
-    if (S.pourBean && S.pourBean !== "none" && !S.posts.has(S.pourBean)) S.pourBean = "";
-    if (S.pourMachine && S.pourMachine !== "none" && !machines.some(m => m.key === S.pourMachine)) S.pourMachine = "";
-    const machine = machines.find(m => m.key === S.pourMachine);
-    const list = postsOf("pour").filter(p => matches(p) &&
-      (!S.pourBean || (S.pourBean === "none" ? !S.posts.has(p.beanId) : p.beanId === S.pourBean)) &&
-      (!S.pourMachine || (S.pourMachine === "none" ? !machineKey(p) : machineKey(p) === S.pourMachine)));
+    if (S.pourMachine && !machines.some(m => m.key === S.pourMachine)) S.pourMachine = "";
+    const machine = machines.find(m => m.key === S.pourMachine) || null;
+    const pours = (machine ? machine.pours : postsOf("pour")).filter(matches);
+    const groups = beanGroups(pours);
+    const picker = h("select.machine-title", {
+      "aria-label": "Machine", onchange: e => { S.pourMachine = e.target.value; renderPours(); },
+    },
+    h("option", { value: "" }, "None selected"),
+    machines.map(m => h("option", { value: m.key, selected: m.key === S.pourMachine }, m.name)));
     fill($("#tab-pours"),
-      h("div.toolbar",
-        button(".btn.primary", "+ Log a pour", () => editPour(null, S.posts.has(S.pourBean) ? S.pourBean : "", machine && machine.name)),
-        h("select", { "aria-label": "Show pours made with", onchange: e => { S.pourBean = e.target.value; renderPours(); } },
-          h("option", { value: "" }, "All beans"),
-          beans.map(b => h("option", { value: b.id, selected: S.pourBean === b.id }, b.name)),
-          h("option", { value: "none", selected: S.pourBean === "none" }, "No beans recorded")),
-        h("select", { "aria-label": "Show pours made on", onchange: e => { S.pourMachine = e.target.value; renderPours(); } },
-          h("option", { value: "" }, "All machines"),
-          machines.map(m => h("option", { value: m.key, selected: S.pourMachine === m.key }, m.name)),
-          h("option", { value: "none", selected: S.pourMachine === "none" }, "No machine noted"))),
-      machines.length > 0 && machineCards(machines),
-      machine && bestStrip(machine),
-      list.length ? h("div.pours", list.map(p => pourCard(p))) : h("div.empty", filtering() || S.pourBean || S.pourMachine ? "Nothing matches that." :
-        "No pours yet. Log one with the beans, dose, grind and milk, and what you'd change next time."));
-    if (stripSizer) stripSizer.disconnect();
-    stripSizer = null;
-    const strip = $("#tab-pours .best-strip"), card = $("#tab-pours .machine.on");
-    if (strip && card && window.ResizeObserver) {
-      stripSizer = new ResizeObserver(() => strip.style.setProperty("--mini-h", Math.round(card.offsetHeight * 0.75) + "px"));
-      stripSizer.observe(card);
-    }
+      h("div.pours-left",
+        h("div.machine-bar", picker,
+          button(".btn.primary", "+ Log a pour", () => editPour(null, "", machine && machine.key !== "none" ? machine.name : ""))),
+        machine ? machineSummary(machine) : h("p.muted.machine-hint", "Showing every machine. Pick one to see its best settings and its own brew log."),
+        h("div.section-title", (machine ? `Beans on ${machine.name}` : "Beans on every machine") + ` · ${groups.length}`),
+        groups.length ? groups.map(g => bestPourCard(g, machine))
+          : h("div.empty", filtering() ? "Nothing matches that." : "No pours yet. Log one with the beans, dose, grind and milk, and what you'd change next time.")),
+      h("div.pours-right",
+        h("div.notepad",
+          h("div.notepad-head", h("h3", "Brew log"), h("span.muted", machine ? machine.name : "All machines")),
+          groups.length
+            ? groups.map(g => h("section.note-group",
+              h("h4", h("span.note-bag", { innerHTML: BAG_ICON, "aria-hidden": "true" }),
+                g.bean ? g.bean.name : "Beans not recorded", h("span.muted", " · " + plural(g.pours.length, "pour"))),
+              h("ul", g.pours.map(p => noteEntry(p, !machine)))))
+            : h("p.note-empty", filtering() ? "Nothing matches that." : "No pours logged yet."))));
   }
 
   // ── Home tab ──

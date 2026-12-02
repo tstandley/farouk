@@ -158,7 +158,7 @@
   }
   .map-off { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; padding: 2rem; text-align: center; color: var(--muted); }
   .split .side { flex: 1.2; min-width: 300px; overflow: auto; padding: .9rem 1rem 2rem; border-left: 1px solid var(--line); }
-  #tab-pours { flex-direction: column; overflow: auto; padding: .9rem 1rem 2rem; }
+  #tab-pours { min-height: 0; }
   .shop-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: .6rem; }
   .shop-grid > .card { margin: 0; }
 
@@ -245,40 +245,73 @@
   .dots { letter-spacing: 1px; color: var(--accent); }
 
   /* Machines on the Pours tab */
-  .machines { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: .7rem; margin-bottom: .6rem; }
-  button.card.machine { display: block; margin: 0; text-align: left; cursor: pointer; width: 100%; transition: border-color .15s, box-shadow .15s; }
-  button.card.machine:hover { border-color: var(--muted); }
-  button.card.machine.on { border-color: var(--ink); box-shadow: 0 0 0 1px var(--ink); }
-  .machine-head { display: flex; align-items: baseline; justify-content: space-between; gap: .5rem; margin-bottom: .2rem; }
+  /* The machine on the Pours tab: a title that is itself the dropdown */
+  .machine-bar { display: flex; align-items: center; gap: .8rem; margin-bottom: .35rem; }
+  select.machine-title {
+    flex: 1; min-width: 0; width: auto; font: 600 1.45rem/1.2 Georgia, "Iowan Old Style", serif; color: var(--ink);
+    background-color: transparent; border-color: transparent; padding: .2rem 2.2rem .2rem .45rem; margin-left: -.45rem;
+    background-size: 13px 9px; background-position: right .7rem center;
+  }
+  select.machine-title:hover, select.machine-title:focus-visible { border-color: var(--line); background-color: #fff; }
+  .machine-summary { margin-bottom: .2rem; }
+  .machine-hint { margin: 0 0 .2rem; }
   .settings { display: flex; flex-wrap: wrap; gap: .3rem .9rem; margin-top: .4rem; }
   .setting { display: flex; flex-direction: column; line-height: 1.15; }
   .setting b { font: 600 1.02rem/1.2 Georgia, "Iowan Old Style", serif; color: var(--accent); }
   .setting small { font-size: .7rem; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
-  /* The top pour per bean: a plain row of cards whose scrollbar only shows, faintly, on hover or while scrolling */
-  .best-strip {
-    display: flex; gap: .7rem; overflow-x: auto; padding: .15rem 0 .55rem; margin-bottom: .6rem;
-    scrollbar-width: thin; scrollbar-color: transparent transparent; transition: scrollbar-color .3s;
+
+  /* Pours tab: machines and each bean's best pour on the left, the brew-log notepad on the right; each side scrolls */
+  .pours-left, .pours-right { min-width: 0; min-height: 0; overflow: auto; padding: .9rem 1rem 2rem; }
+  /* Equal halves: flex-basis 0 so content can't make one side wider */
+  .pours-left, .pours-right { flex: 1 1 0; }
+  .pours-right { border-left: 1px solid var(--line); }
+  @media (max-width: 860px) {
+    #tab-pours { flex-direction: column; overflow: auto; }
+    .pours-left, .pours-right { flex: none; overflow: visible; }
+    .pours-right { border-left: 0; border-top: 1px solid var(--line); }
   }
-  .best-strip:hover, .best-strip.scrolling { scrollbar-color: rgba(58, 38, 24, .22) transparent; }
-  .best-strip::-webkit-scrollbar { height: 6px; }
-  .best-strip::-webkit-scrollbar-track { background: transparent; }
-  .best-strip::-webkit-scrollbar-thumb { background: transparent; border-radius: 999px; }
-  .best-strip:hover::-webkit-scrollbar-thumb, .best-strip.scrolling::-webkit-scrollbar-thumb { background: rgba(58, 38, 24, .22); }
-  .card.mini {
-    flex: none; width: 236px; margin: 0; padding: .45rem .65rem; overflow: hidden;
-    height: var(--mini-h, auto); display: flex; flex-direction: column; justify-content: center;
+  .best-pour { padding: .75rem .85rem; }
+  .best-head { display: flex; gap: .7rem; align-items: center; }
+  .best-head .body { flex: 1; min-width: 0; }
+  .best-head .thumb svg { color: var(--bean); }
+  .best-photo { flex: none; border: 0; padding: 0; background: none; cursor: zoom-in; border-radius: .55rem; overflow: hidden; line-height: 0; }
+  .best-photo img { width: 64px; height: 64px; object-fit: cover; }
+  .best-label { font: 600 .7rem/1 system-ui, sans-serif; text-transform: uppercase; letter-spacing: .06em; color: var(--accent); margin: .7rem 0 .25rem; }
+  .best-meta { font-size: .9rem; }
+  .best-pour .settings { margin: .35rem 0 .3rem; }
+
+  /* The brew log: lined notepaper with a margin rule; each pour is bulleted with a little coffee bean */
+  .notepad {
+    --rule: 1.6rem;
+    position: relative; border: 1px solid #eadfcd; border-radius: .5rem .5rem .8rem .8rem; padding: .4rem 1rem 1.2rem 2.9rem;
+    background-color: #fffdf5; line-height: var(--rule); box-shadow: 0 1px 2px rgba(58, 38, 24, .08), 0 8px 20px rgba(58, 38, 24, .07);
+    background-image:
+      linear-gradient(90deg, transparent 2.15rem, rgba(168, 86, 47, .35) 2.15rem, rgba(168, 86, 47, .35) calc(2.15rem + 1px), transparent calc(2.15rem + 1px)),
+      repeating-linear-gradient(to bottom, transparent 0, transparent calc(var(--rule) - 1px), rgba(111, 61, 31, .12) calc(var(--rule) - 1px), rgba(111, 61, 31, .12) var(--rule));
+    background-position: 0 .4rem;
   }
-  .mini-head { display: flex; gap: .55rem; align-items: center; }
-  .mini-head .thumb { width: 40px; height: 40px; }
-  .mini-head .body { flex: 1; min-width: 0; }
-  .mini-head .link.name { display: block; max-width: 100%; font-weight: 600; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .card.mini .settings { flex-wrap: nowrap; gap: .55rem; margin: .4rem 0 0; white-space: nowrap; }
-  .card.mini .setting { flex-direction: row; align-items: baseline; gap: .2rem; }
-  .card.mini .setting small { font-size: .64rem; }
-  .card.mini .setting b { font-size: .95rem; }
-  .strip-note { margin: 0 0 .7rem; }
-  /* The Pours tab is a flex column: keep its rows (notably the sideways-scrolling strip) from being squashed */
-  #tab-pours > * { flex: none; }
+  .notepad-head { display: flex; align-items: center; justify-content: space-between; gap: .6rem; height: var(--rule); }
+  .notepad-head h3 { font-size: 1.15rem; line-height: var(--rule); }
+  /* Each bean variety: a coffee-bag bullet in the margin, its pours indented beneath along a dashed guide line */
+  .note-group h4 { position: relative; font: italic 600 .98rem/var(--rule) Georgia, "Iowan Old Style", serif; margin: var(--rule) 0 0; color: var(--visited); }
+  .note-bag { position: absolute; left: -2.4rem; top: .2rem; width: 1.2rem; height: 1.2rem; color: var(--visited); --crease: #fffdf5; }
+  .note-bag svg, .note-bean svg { width: 100%; height: 100%; display: block; }
+  .note-group ul { list-style: none; margin: 0 0 0 .55rem; padding: 0 0 0 1.7rem; border-left: 1.5px dashed rgba(111, 61, 31, .3); }
+  .note-entry { position: relative; font-size: .9rem; }
+  /* A whole ruled line between entries, so every line of text stays on the paper's lines */
+  .note-entry + .note-entry { margin-top: var(--rule); }
+  /* The bean sits on the guide line, with a paper-coloured backing so the dashes don't show through it */
+  .note-bean {
+    position: absolute; left: calc(-1.7rem - .525rem - 1px); top: .3rem; width: 1.05rem; height: 1.05rem; padding: .05rem;
+    color: #8a5a36; --crease: #fffdf5; background: #fffdf5; border-radius: 50%; transform: rotate(-12deg);
+  }
+  .note-detail { color: var(--muted); font-size: .86rem; overflow-wrap: anywhere; }
+  .note-edit { margin-left: .5rem; font-size: .78rem; color: var(--muted); }
+  .note-edit:hover { color: var(--accent); }
+  .note-empty { color: var(--muted); font-style: italic; margin: var(--rule) 0 0; }
+  /* Inline bits (stars, links, badges, profile pictures) take exactly one ruled line, so lines never drift off the paper's rules */
+  .notepad .note-line > *, .notepad .note-detail > * { vertical-align: top; line-height: var(--rule); }
+  .notepad .badge { padding-top: 0; padding-bottom: 0; }
 
   /* Map pins: the anchor is a zero-size point at the place, the pin hangs off it */
   .pin-anchor { position: absolute; width: 0; height: 0; }
