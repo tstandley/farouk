@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Backseat Birthday Rave</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; }
+  body {
+    font-family: "Fredoka", system-ui, sans-serif; color: #fff;
+    /* the car's headliner: dark, soft, a little warmer near the top where the light catches it */
+    background: radial-gradient(ellipse at 50% -10%, #2a2340 0%, #120f1f 45%, #07060c 100%);
+    display: flex; align-items: center; justify-content: center;
+  }
+  #sky { position: fixed; inset: 0; width: 100%; height: 100%; }
+  /* coloured light washing over the ceiling, pulsing with the beat */
+  .wash { position: fixed; inset: -20%; pointer-events: none; mix-blend-mode: screen; opacity: .18; transition: opacity .08s; }
+  .wash.a { background: radial-gradient(circle at 25% 30%, #ff3fa4 0%, transparent 38%); }
+  .wash.b { background: radial-gradient(circle at 78% 25%, #2fd3ff 0%, transparent 36%); }
+  .wash.c { background: radial-gradient(circle at 55% 85%, #ffb02e 0%, transparent 40%); }
+  .playing .wash { animation: drift 9s ease-in-out infinite alternate; }
+  .playing .wash.b { animation-duration: 11s; animation-direction: alternate-reverse; }
+  .playing .wash.c { animation-duration: 13s; }
+  @keyframes drift { from { transform: translate(-4%, -3%) rotate(-4deg); } to { transform: translate(4%, 3%) rotate(4deg); } }
+
+  .card {
+    position: relative; z-index: 2; width: min(92vw, 380px); padding: 18px 18px 20px; border-radius: 28px; text-align: center;
+    background: linear-gradient(160deg, rgba(255, 255, 255, .14), rgba(255, 255, 255, .05));
+    border: 1px solid rgba(255, 255, 255, .22); box-shadow: 0 30px 80px rgba(0, 0, 0, .55), inset 0 1px 0 rgba(255, 255, 255, .25);
+    backdrop-filter: blur(16px) saturate(1.3); -webkit-backdrop-filter: blur(16px) saturate(1.3);
+  }
+  .now { margin: 2px 0 12px; font-size: .78rem; letter-spacing: .16em; text-transform: uppercase; color: rgba(255, 255, 255, .7); }
+  .art {
+    position: relative; width: 100%; aspect-ratio: 1; border-radius: 20px; overflow: hidden;
+    box-shadow: 0 18px 40px rgba(0, 0, 0, .5), 0 0 60px var(--glow, rgba(255, 63, 164, .35));
+    transition: transform .09s ease-out, box-shadow .2s;
+  }
+  .art img { display: block; width: 100%; height: 100%; object-fit: cover; }
+  .art::after { content: ""; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .15); pointer-events: none; }
+  .art.bump { transform: scale(1.025); }
+  h1 { margin: 16px 0 2px; font-size: 1.35rem; font-weight: 600; line-height: 1.2; }
+  .artist { margin: 0; color: rgba(255, 255, 255, .72); font-size: 1rem; }
+
+  .eq { display: flex; align-items: flex-end; justify-content: center; gap: 4px; height: 28px; margin: 14px 0 10px; }
+  .eq i { width: 6px; height: 4px; border-radius: 3px; background: linear-gradient(#ffd166, #ff3fa4); transition: height .06s linear; }
+
+  .progress { display: flex; align-items: center; gap: 10px; font-size: .78rem; color: rgba(255, 255, 255, .65); font-variant-numeric: tabular-nums; }
+  .bar { flex: 1; height: 4px; border-radius: 2px; background: rgba(255, 255, 255, .2); overflow: hidden; }
+  .bar b { display: block; height: 100%; width: 0; border-radius: 2px; background: #fff; }
+
+  .play {
+    margin-top: 16px; display: inline-flex; align-items: center; gap: .55em; padding: .7em 1.6em; border: 0; border-radius: 999px; cursor: pointer;
+    font: 600 1.1rem "Fredoka", sans-serif; color: #1a0f1f; background: linear-gradient(90deg, #ffd166, #ff8fc7);
+    box-shadow: 0 10px 26px rgba(255, 63, 164, .4); transition: transform .15s, filter .15s;
+  }
+  .play:hover { transform: translateY(-2px); filter: brightness(1.06); }
+  .play:focus-visible { outline: 2px solid #fff; outline-offset: 4px; }
+  .note { margin: 12px 0 0; font-size: .85rem; color: rgba(255, 255, 255, .55); }
+
+  @media (max-height: 640px) { .card { width: min(92vw, 300px); padding: 12px 14px 14px; } h1 { font-size: 1.15rem; margin-top: 10px; } .eq { margin: 8px 0 6px; } .play { margin-top: 10px; } .note { display: none; } }
+  @media (prefers-reduced-motion: reduce) { .playing .wash { animation: none; } .art { transition: none; } }
+</style>
+</head>
+<body>
+<canvas id="sky" aria-hidden="true"></canvas>
+<div class="wash a" aria-hidden="true"></div><div class="wash b" aria-hidden="true"></div><div class="wash c" aria-hidden="true"></div>
+
+<main class="card">
+  <p class="now">🚘 Now playing · back seat</p>
+  <div class="art" id="art"><img src="anas/dance.webp" alt="A blurry, joyful backseat dance under a starry car ceiling"></div>
+  <h1>Happy Birthday (Backseat Remix)</h1>
+  <p class="artist">Anas · feat. Farouk</p>
+  <div class="eq" id="eq" aria-hidden="true"></div>
+  <div class="progress" aria-hidden="true"><span id="elapsed">0:00</span><div class="bar"><b id="bar"></b></div><span>3:27</span></div>
+  <button class="play" id="play" type="button">🔊 Turn it up</button>
+  <p class="note">Best enjoyed loud, with the windows down.</p>
+</main>
+
+<script>
+"use strict";
+// Anas's gift: a backseat dance party. The page is a car's starlight ceiling; the clip plays as the album art
+// of a "now playing" card, and the button starts a little birthday dance track made right here in the browser,
+// with the lights and stars pulsing to the beat.
+
+const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const playBtn = document.getElementById("play"), art = document.getElementById("art");
+const washes = [...document.querySelectorAll(".wash")], eq = document.getElementById("eq");
+const bars = Array.from({ length: 9 }, () => eq.appendChild(document.createElement("i")));
+
+// ── The starlight headliner ──
+const sky = document.getElementById("sky"), ctx = sky.getContext("2d");
+let W = 0, H = 0, stars = [], shooting = null, flash = 0;
+function resize() {
+  const dpr = Math.min(2, devicePixelRatio || 1);
+  W = innerWidth; H = innerHeight;
+  sky.width = W * dpr; sky.height = H * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  stars = Array.from({ length: Math.round(W * H / 2600) }, () => ({
+    x: Math.random() * W, y: Math.random() * H, r: 0.4 + Math.random() ** 3 * 1.6,
+    speed: 0.6 + Math.random() * 2.4, phase: Math.random() * 6.3, warm: Math.random() < 0.25,
+  }));
+}
+addEventListener("resize", resize);
+resize();
+
+// ── The music: a four-on-the-floor birthday remix at 124 bpm, scheduled a little ahead with Web Audio ──
+const BPM = 124, STEP = 60 / BPM / 4;                       // sixteenth notes
+const C2 = 36, F1 = 29, G1 = 31, toHz = n => 440 * 2 ** ((n - 69) / 12);
+// The tune, as [step it starts on within its bar, length in steps, note]; one entry per bar, eight bars.
+const G4 = 67, A4 = 69, B4 = 71, C5 = 72, D5 = 74, E5 = 76, F5 = 77, G5 = 79;
+const TUNE = [
+  [[0, 2, G4], [2, 2, G4], [4, 4, A4], [8, 4, G4], [12, 4, C5]],
+  [[0, 8, B4]],
+  [[0, 2, G4], [2, 2, G4], [4, 4, A4], [8, 4, G4], [12, 4, D5]],
+  [[0, 8, C5]],
+  [[0, 2, G4], [2, 2, G4], [4, 4, G5], [8, 4, E5], [12, 4, C5]],
+  [[0, 4, B4], [4, 4, A4]],
+  [[0, 2, F5], [2, 2, F5], [4, 4, E5], [8, 4, C5], [12, 4, D5]],
+  [[0, 8, C5]],
+];
+const ROOTS = [C2, G1, G1, C2, C2, F1, C2, C2];             // the bass under each bar
+const INTRO = 64;                                           // four bars of beat before the tune (alternating C and F)
+let audio = null, master = null, analyser = null, noise = null, playing = false, nextStep = 0, stepNo = 0, timer = 0, startedAt = 0;
+const pulses = [];                                          // beats waiting to be shown: { at, kind }
+
+function setUpAudio() {
+  audio = new (window.AudioContext || window.webkitAudioContext)();
+  const squash = audio.createDynamicsCompressor();
+  master = audio.createGain(); master.gain.value = 0.55;
+  analyser = audio.createAnalyser(); analyser.fftSize = 256; analyser.smoothingTimeConstant = 0.7;
+  master.connect(squash); squash.connect(analyser); analyser.connect(audio.destination);
+  noise = audio.createBuffer(1, audio.sampleRate, audio.sampleRate);
+  const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+}
+function env(g, t, peak, decay) { g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(peak, t + 0.004); g.gain.exponentialRampToValueAtTime(0.0001, t + decay); }
+function kick(t) {
+  const o = audio.createOscillator(), g = audio.createGain();
+  o.frequency.setValueAtTime(150, t); o.frequency.exponentialRampToValueAtTime(48, t + 0.12);
+  env(g, t, 1.0, 0.32); o.connect(g); g.connect(master); o.start(t); o.stop(t + 0.35);
+}
+function hiss(t, type, freq, peak, decay) {                 // hats and claps: filtered noise
+  const s = audio.createBufferSource(), f = audio.createBiquadFilter(), g = audio.createGain();
+  s.buffer = noise; f.type = type; f.frequency.value = freq; env(g, t, peak, decay);
+  s.connect(f); f.connect(g); g.connect(master); s.start(t, Math.random() * 0.5, decay + 0.05);
+}
+function bass(t, note) {
+  const o = audio.createOscillator(), f = audio.createBiquadFilter(), g = audio.createGain();
+  o.type = "sawtooth"; o.frequency.value = toHz(note); f.type = "lowpass"; f.frequency.setValueAtTime(900, t); f.frequency.exponentialRampToValueAtTime(180, t + 0.2);
+  env(g, t, 0.45, 0.22); o.connect(f); f.connect(g); g.connect(master); o.start(t); o.stop(t + 0.25);
+}
+function lead(t, note, steps) {
+  const len = steps * STEP * 0.92;
+  for (const detune of [-7, 7]) {                           // two slightly detuned squares: a bright, wide synth
+    const o = audio.createOscillator(), f = audio.createBiquadFilter(), g = audio.createGain();
+    o.type = "square"; o.frequency.value = toHz(note); o.detune.value = detune;
+    f.type = "lowpass"; f.frequency.value = 2600; f.Q.value = 2;
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.07, t + 0.01); g.gain.setValueAtTime(0.07, t + len * 0.7); g.gain.exponentialRampToValueAtTime(0.0001, t + len);
+    o.connect(f); f.connect(g); g.connect(master); o.start(t); o.stop(t + len + 0.02);
+  }
+}
+function schedule() {                                       // queue up everything due in the next tenth of a second
+  while (nextStep < audio.currentTime + 0.1) {
+    // Four bars of groove, then the tune comes in from the top and loops; the bass follows the tune's chords.
+    const t = nextStep, inBar = stepNo % 16, intro = stepNo < INTRO, bar = intro ? Math.floor(stepNo / 16) % 2 * 5 : Math.floor((stepNo - INTRO) / 16) % 8;
+    if (inBar % 4 === 0) { kick(t); pulses.push({ at: t, kind: "kick" }); }
+    if (inBar % 8 === 4) { hiss(t, "bandpass", 1500, 0.35, 0.16); pulses.push({ at: t, kind: "clap" }); }
+    if (inBar % 4 === 2) hiss(t, "highpass", 8000, 0.18, 0.05);
+    if (inBar % 2 === 0 && inBar % 4 !== 0) bass(t, ROOTS[bar]);
+    if (!intro) for (const [at, len, note] of TUNE[bar]) if (at === inBar) lead(t, note, len);
+    nextStep += STEP; stepNo++;
+  }
+}
+playBtn.addEventListener("click", () => {
+  if (!audio) setUpAudio();
+  if (!playing) {
+    audio.resume();
+    playing = true; nextStep = audio.currentTime + 0.06; stepNo = 0; startedAt = performance.now();
+    schedule(); timer = setInterval(schedule, 25);
+    document.body.classList.add("playing");
+    playBtn.textContent = "⏸ Pause";
+  } else {
+    playing = false; clearInterval(timer); pulses.length = 0;
+    document.body.classList.remove("playing");
+    playBtn.textContent = "🔊 Turn it up";
+  }
+});
+
+// ── Every frame: twinkle the stars, fire any beats that have arrived, and move the meters ──
+const levels = new Uint8Array(128);
+const fmt = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
+let last = performance.now();
+function frame(now) {
+  const dt = Math.min(0.05, (now - last) / 1000), t = now / 1000;
+  last = now;
+  if (playing) while (pulses.length && pulses[0].at <= audio.currentTime) {
+    const p = pulses.shift();
+    if (!calm) {
+      flash = p.kind === "kick" ? 1 : Math.max(flash, 0.7);
+      const w = washes[Math.floor(Math.random() * washes.length)]; w.style.opacity = p.kind === "kick" ? 0.55 : 0.45;
+      setTimeout(() => { w.style.opacity = ""; }, 120);
+      art.classList.add("bump"); setTimeout(() => art.classList.remove("bump"), 90);
+    }
+  }
+  flash = Math.max(0, flash - dt * 4);
+
+  ctx.clearRect(0, 0, W, H);
+  for (const s of stars) {
+    const tw = calm ? 0.7 : 0.45 + 0.4 * Math.sin(t * s.speed + s.phase) + flash * 0.35;
+    ctx.globalAlpha = Math.max(0.08, Math.min(1, tw));
+    ctx.fillStyle = s.warm ? "#ffe6b8" : "#e8f0ff";
+    ctx.beginPath(); ctx.arc(s.x, s.y, s.r * (1 + flash * 0.3), 0, Math.PI * 2); ctx.fill();
+  }
+  // now and then a shooting star crosses the ceiling, like the one in the car
+  if (!calm && !shooting && Math.random() < dt / 6) shooting = { x: Math.random() * W * 0.6, y: Math.random() * H * 0.4, life: 1 };
+  if (shooting) {
+    const s = shooting, len = 90 * s.life;
+    s.x += 520 * dt; s.y += 200 * dt; s.life -= dt * 1.4;
+    const g = ctx.createLinearGradient(s.x, s.y, s.x - len, s.y - len * 0.38);
+    g.addColorStop(0, "rgba(255,255,255,.9)"); g.addColorStop(1, "rgba(255,255,255,0)");
+    ctx.globalAlpha = Math.max(0, s.life); ctx.strokeStyle = g; ctx.lineWidth = 1.6;
+    ctx.beginPath(); ctx.moveTo(s.x, s.y); ctx.lineTo(s.x - len, s.y - len * 0.38); ctx.stroke();
+    if (s.life <= 0) shooting = null;
+  }
+  ctx.globalAlpha = 1;
+
+  if (playing && analyser) {
+    analyser.getByteFrequencyData(levels);
+    bars.forEach((b, i) => { b.style.height = (4 + levels[2 + i * 5] / 255 * 24).toFixed(1) + "px"; });
+    const secs = (now - startedAt) / 1000 % 207;            // the "track" is 3:27 long, and loops
+    document.getElementById("elapsed").textContent = fmt(secs);
+    document.getElementById("bar").style.width = (secs / 207 * 100).toFixed(2) + "%";
+  } else bars.forEach((b, i) => { b.style.height = (4 + (calm ? 0 : 3 + 3 * Math.sin(t * 2 + i))).toFixed(1) + "px"; });
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
