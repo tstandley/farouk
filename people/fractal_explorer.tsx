@@ -304,6 +304,9 @@ const WebGLFractal = ({ type, juliaC, pendulumC, isColored, resetTrigger, onPoin
       uniform float u_maxIter;
       uniform float u_pendulumDt;
       uniform int u_colorMode;
+      // Always 1.0. Multiplying by it in the double-float arithmetic below stops GPU compilers (Apple's especially,
+      // which use "fast math") from simplifying away the rounding-error terms that the extra precision lives in.
+      uniform float u_one;
 
       vec3 colorPalette(float t, int type) {
         if (type == 2) {
@@ -326,20 +329,34 @@ const WebGLFractal = ({ type, juliaC, pendulumC, isColored, resetTrigger, onPoin
         return a + b * cos(6.28318 * (c * t + d));
       }
 
+      // Double-float ("df64") arithmetic: a number is hi + lo, two floats, for about twice the digits.
       vec2 split(float a) {
         float t = a * 4097.0;
-        float hi = t - (t - a);
-        float lo = a - hi;
+        float hi = t * u_one - (t - a);
+        float lo = a * u_one - hi;
         return vec2(hi, lo);
       }
 
+      vec2 quickTwoSum(float a, float b) {
+        float s = (a + b) * u_one;
+        float err = b - (s - a) * u_one;
+        return vec2(s, err);
+      }
+
+      vec2 twoSum(float a, float b) {
+        float s = a + b;
+        float v = (s * u_one - a) * u_one;
+        float err = (a - (s - v) * u_one) * u_one * u_one + (b - v);
+        return vec2(s, err);
+      }
+
       vec2 add(vec2 a, vec2 b) {
-        float t1 = a.x + b.x;
-        float e = t1 - a.x;
-        float t2 = ((b.x - e) + (a.x - (t1 - e))) + a.y + b.y;
-        float hi = t1 + t2;
-        float lo = t2 - (hi - t1);
-        return vec2(hi, lo);
+        vec2 s = twoSum(a.x, b.x);
+        vec2 t = twoSum(a.y, b.y);
+        s.y += t.x;
+        s = quickTwoSum(s.x, s.y);
+        s.y += t.y;
+        return quickTwoSum(s.x, s.y);
       }
 
       vec2 sub(vec2 a, vec2 b) {
@@ -347,14 +364,12 @@ const WebGLFractal = ({ type, juliaC, pendulumC, isColored, resetTrigger, onPoin
       }
 
       vec2 mul(vec2 a, vec2 b) {
+        float p = a.x * b.x;
         vec2 aS = split(a.x);
         vec2 bS = split(b.x);
-        float p1 = a.x * b.x;
-        float err = ((aS.x * bS.x - p1) + aS.x * bS.y + aS.y * bS.x) + aS.y * bS.y;
-        float p2 = a.x * b.y + a.y * b.x + err;
-        float hi = p1 + p2;
-        float lo = p2 - (hi - p1) + a.y * b.y;
-        return vec2(hi, lo);
+        float err = ((aS.x * bS.x - p) + aS.x * bS.y + aS.y * bS.x) + aS.y * bS.y;
+        err += a.x * b.y + a.y * b.x;
+        return quickTwoSum(p, err);
       }
 
       void main() {
@@ -508,6 +523,7 @@ const WebGLFractal = ({ type, juliaC, pendulumC, isColored, resetTrigger, onPoin
       offsetXLocation: gl.getUniformLocation(program, 'u_offset_x'),
       offsetYLocation: gl.getUniformLocation(program, 'u_offset_y'),
       invZoomLocation: gl.getUniformLocation(program, 'u_inv_zoom'),
+      oneLocation: gl.getUniformLocation(program, 'u_one'),
       fractalTypeLocation: gl.getUniformLocation(program, 'u_fractalType'),
       juliaCXLocation: gl.getUniformLocation(program, 'u_juliaC_x'),
       juliaCYLocation: gl.getUniformLocation(program, 'u_juliaC_y'),
@@ -573,6 +589,7 @@ const WebGLFractal = ({ type, juliaC, pendulumC, isColored, resetTrigger, onPoin
       gl.uniform1f(p.maxIterLocation, dynamicIter);
       gl.uniform1f(p.pendulumDtLocation, pendulumC?.dt || 0.05);
       gl.uniform2f(p.invZoomLocation, ...splitDouble(invZoom));
+      gl.uniform1f(p.oneLocation, 1.0);
       gl.uniform2f(p.offsetXLocation, ...splitDouble(transformRef.current.x));
       gl.uniform2f(p.offsetYLocation, ...splitDouble(transformRef.current.y));
       
