@@ -130,7 +130,7 @@ const ROW = 30, ROW_GAP = 0.3, ROW_EVERY = HZ / 80, DROP_FROM = -14.5, DROP_SPEE
 // the instants the frame swings through upright (a whole number of half swings), a little under
 // a second after the lid arrives. After that the floor hinges down to empty the box.
 const PHOTO_HEIGHT = CW * 3 / 4;
-const SWING_DEGREES = 9, SWING_PERIOD = 5, SHOW_SECONDS = 1.5 * SWING_PERIOD;
+const SWING_DEGREES = 9, SWING_PERIOD = 2.5, SHOW_SECONDS = 3 * SWING_PERIOD;   // 7.5 s: three whole swings, so the frame is upright
 const CALM_DEGREES = 1.5, CALM_FROM = 4.5, CALM_TO = 7;   // the swing eases down to this between these times
 const LID_HIGH = 20, LID_FROM = 5.2, LID_TO = 6.6;   // the lid waits this high above the floor, and comes down between these times
 const TRAP_OPEN = 1.5, TRAP_SECONDS = 0.5, DUMP_SECONDS = 2.5;
