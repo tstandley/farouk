@@ -1,0 +1,2453 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Aether Defense - Tactical Hybrid Game</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Orbitron:wght@500;700;800;900&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --font-sans: 'Inter', system-ui, -apple-system, sans-serif;
+            --font-display: 'Orbitron', sans-serif;
+        }
+        body {
+            font-family: var(--font-sans);
+            background-color: #030712;
+            color: #f8fafc;
+            overflow: hidden;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+        .font-display {
+            font-family: var(--font-display);
+        }
+        .cyber-panel {
+            background: rgba(15, 23, 42, 0.88);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(56, 189, 248, 0.22);
+            box-shadow: 0 10px 30px -5px rgba(0, 0, 0, 0.7), inset 0 1px 0 0 rgba(255, 255, 255, 0.08);
+        }
+        .cyber-btn {
+            transition: all 0.16s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        .cyber-btn:hover:not(:disabled) {
+            transform: translateY(-1px);
+            box-shadow: 0 0 16px rgba(56, 189, 248, 0.35);
+        }
+        .cyber-btn:active:not(:disabled) {
+            transform: translateY(0px) scale(0.98);
+        }
+        .neon-border-cyan {
+            border-color: #00f3ff !important;
+            box-shadow: 0 0 14px rgba(0, 243, 255, 0.45), inset 0 0 8px rgba(0, 243, 255, 0.2) !important;
+        }
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: rgba(15, 23, 42, 0.6);
+        }
+        ::-webkit-scrollbar-thumb {
+            background: rgba(56, 189, 248, 0.35);
+            border-radius: 9999px;
+        }
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            touch-action: none;
+        }
+    </style>
+</head>
+<body class="h-screen w-screen flex flex-col justify-between relative bg-slate-950 select-none overflow-hidden">
+
+    <!-- TOP HUD BAR -->
+    <header class="cyber-panel z-20 mx-2 mt-2 px-3 py-2 rounded-xl flex flex-wrap items-center justify-between gap-2">
+        <!-- Brand & Wave Info -->
+        <div class="flex items-center gap-3">
+            <div class="flex items-center gap-2">
+                <div class="w-8 h-8 rounded-lg bg-cyan-500/15 border border-cyan-400/50 flex items-center justify-center shadow-[0_0_12px_rgba(0,243,255,0.3)]">
+                    <svg class="w-5 h-5 text-cyan-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/>
+                    </svg>
+                </div>
+                <div>
+                    <h1 class="font-display font-extrabold text-sm sm:text-base tracking-wider text-white leading-none">AETHER <span class="text-cyan-400">DEFENSE</span></h1>
+                    <p class="text-[10px] text-slate-400 font-medium tracking-tight">DPS-CALIBRATED TACTICAL</p>
+                </div>
+            </div>
+
+            <div class="h-6 w-px bg-slate-800 hidden sm:block"></div>
+
+            <!-- Wave Indicator -->
+            <div class="flex items-center gap-2 bg-slate-900/90 border border-slate-800 px-2.5 py-1 rounded-lg">
+                <span class="text-[10px] font-display uppercase tracking-wider text-slate-400">WAVE</span>
+                <span id="hud-wave" class="font-display font-bold text-sm text-cyan-400">1 / 20</span>
+                <div id="wave-status-badge" class="hidden items-center gap-1 bg-rose-500/20 border border-rose-500/40 px-1.5 py-0.5 rounded text-[10px] font-semibold text-rose-300">
+                    <span class="w-1.5 h-1.5 rounded-full bg-rose-400 animate-ping"></span>
+                    <span id="wave-status-text">Engaging</span>
+                </div>
+            </div>
+
+            <!-- Live DPS & Threat Calibration Badge -->
+            <div class="hidden lg:flex items-center gap-2 bg-slate-900/90 border border-slate-800 px-2.5 py-1 rounded-lg" title="Your Current Defense DPS vs. Wave Target DPS (Calibrated for ~65% Path Push)">
+                <span class="text-[10px] font-display text-slate-400">DEFENSE DPS:</span>
+                <span id="hud-dps" class="font-display font-bold text-xs text-emerald-400">33</span>
+                <span class="text-slate-600">|</span>
+                <span class="text-[10px] font-display text-slate-400">EST. PUSH:</span>
+                <span id="hud-push" class="font-display font-bold text-xs text-cyan-300">45%</span>
+            </div>
+        </div>
+
+        <!-- Core Resources -->
+        <div class="flex items-center gap-2 sm:gap-3">
+            <!-- Core Integrity (Lives) -->
+            <div class="flex items-center gap-1.5 bg-slate-950/90 px-2.5 py-1 rounded-lg border border-rose-500/30" title="Core Integrity (Lives)">
+                <svg class="w-4 h-4 text-rose-400" fill="currentColor" viewBox="0 0 20 20">
+                    <path fill-rule="evenodd" d="M3.172 5.172a4 4 0 015.656 0L10 6.343l1.172-1.171a4 4 0 115.656 5.656L10 17.657l-6.828-6.829a4 4 0 010-5.656z" clip-rule="evenodd"/>
+                </svg>
+                <span id="hud-lives" class="font-display font-bold text-rose-400 text-sm">12</span>
+            </div>
+
+            <!-- Gold -->
+            <div class="flex items-center gap-1.5 bg-slate-950/90 px-2.5 py-1 rounded-lg border border-amber-500/30" title="Gold Credits (Build & Upgrade Turrets)">
+                <svg class="w-4 h-4 text-amber-400" fill="currentColor" viewBox="0 0 20 20">
+                    <path d="M10 2a8 8 0 100 16 8 8 0 000-16zM8.5 7.5a1.5 1.5 0 113 0h1a2.5 2.5 0 00-2-2.45V4h-1v1.05A2.5 2.5 0 007.5 7.5c0 1.38 1.12 2.5 2.5 2.5.83 0 1.5.67 1.5 1.5s-.67 1.5-1.5 1.5-1.5-.67-1.5-1.5h-1a2.5 2.5 0 002 2.45V15h1v-1.05a2.5 2.5 0 002-2.45c0-1.38-1.12-2.5-2.5-2.5-.83 0-1.5-.67-1.5-1.5z"/>
+                </svg>
+                <span id="hud-gold" class="font-display font-bold text-amber-400 text-sm">115</span>
+            </div>
+
+            <!-- Aether Shards -->
+            <div class="flex items-center gap-1.5 bg-slate-950/90 px-2.5 py-1 rounded-lg border border-purple-500/40 shadow-[0_0_10px_rgba(168,85,247,0.2)]" title="Aether Shards (Essential for Tech Lab & Overclocks)">
+                <svg class="w-4 h-4 text-purple-400" fill="currentColor" viewBox="0 0 20 20">
+                    <path d="M10 1l6 6-6 12L4 7l6-6zm0 2.83L6.24 7 10 14.52 13.76 7 10 3.83z"/>
+                </svg>
+                <span id="hud-aether" class="font-display font-bold text-purple-400 text-sm">6</span>
+            </div>
+
+            <!-- Score -->
+            <div class="hidden md:flex items-center gap-1.5 bg-slate-950/90 px-2.5 py-1 rounded-lg border border-slate-800">
+                <span class="text-[10px] font-display text-slate-400">SCORE</span>
+                <span id="hud-score" class="font-display font-bold text-slate-200 text-sm">0</span>
+            </div>
+        </div>
+
+        <!-- System & Tech Controls -->
+        <div class="flex items-center gap-1.5">
+            <button id="btn-open-tech" class="cyber-btn flex items-center gap-1.5 bg-purple-600/25 hover:bg-purple-600/40 text-purple-200 border border-purple-400/50 px-2.5 py-1.5 rounded-lg text-xs font-display font-bold shadow-[0_0_12px_rgba(168,85,247,0.3)]">
+                <svg class="w-4 h-4 text-purple-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19.428 15.428a2 2 0 00-1.022-.547l-2.387-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M8 4h8l-1 1v5.172a2 2 0 00.586 1.414l5 5c1.26 1.26.367 3.414-1.415 3.414H4.828c-1.782 0-2.674-2.154-1.414-3.414l5-5A2 2 0 009 10.172V5L8 4z"/>
+                </svg>
+                <span>TECH LAB</span>
+                <span id="tech-badge" class="hidden w-2 h-2 rounded-full bg-purple-400 animate-ping"></span>
+            </button>
+
+            <button id="btn-speed" class="cyber-btn bg-slate-900 hover:bg-slate-800 text-slate-200 border border-slate-700 px-2.5 py-1.5 rounded-lg text-xs font-display font-bold" title="Toggle Game Speed">
+                1x
+            </button>
+
+            <button id="btn-mute" class="cyber-btn bg-slate-900 hover:bg-slate-800 text-slate-300 border border-slate-700 p-1.5 rounded-lg" title="Toggle Audio">
+                <svg id="icon-sound-on" class="w-4 h-4 text-cyan-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z"/>
+                </svg>
+                <svg id="icon-sound-off" class="w-4 h-4 text-rose-400 hidden" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15zM17 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2"/>
+                </svg>
+            </button>
+
+            <button id="btn-help" class="cyber-btn bg-slate-900 hover:bg-slate-800 text-slate-300 border border-slate-700 p-1.5 rounded-lg" title="Tactical Guide">
+                <svg class="w-4 h-4 text-slate-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8.228 9c.549-1.165 2.03-2 3.772-2 2.21 0 4 1.343 4 3 0 1.4-1.278 2.575-3.006 2.907-.542.104-.994.54-.994 1.093m0 3h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                </svg>
+            </button>
+        </div>
+    </header>
+
+    <!-- MAIN INTERACTIVE BATTLEFIELD -->
+    <main class="relative flex-1 w-full overflow-hidden my-1">
+        <canvas id="game-canvas"></canvas>
+
+        <!-- Toast Alert Banner -->
+        <div id="toast-container" class="pointer-events-none absolute top-3 left-1/2 -translate-x-1/2 z-30 flex flex-col items-center gap-1.5"></div>
+
+        <!-- Next Wave Callout Overlay -->
+        <div id="wave-callout" class="absolute top-3 left-3 z-20 cyber-panel px-3.5 py-2.5 rounded-xl flex items-center gap-3 border-l-4 border-l-cyan-400">
+            <div>
+                <div class="text-[10px] font-display uppercase tracking-wider text-slate-400">INCOMING THREAT INTEL</div>
+                <div id="intel-desc" class="text-xs font-semibold text-slate-100">Recon Scouts (Calibrated ~44% Path Push)</div>
+            </div>
+            <button id="btn-start-wave" class="cyber-btn bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-slate-950 font-display font-extrabold text-xs px-3.5 py-2 rounded-lg shadow-[0_0_15px_rgba(0,243,255,0.4)] flex items-center gap-1.5">
+                <svg class="w-3.5 h-3.5 fill-current" viewBox="0 0 20 20"><path d="M4 4l12 6-12 6z"/></svg>
+                <span id="start-wave-text">DEPLOY WAVE 1</span>
+            </button>
+        </div>
+
+        <!-- Selected Tower Inspector Panel -->
+        <aside id="inspector-panel" class="hidden absolute right-3 top-3 bottom-3 w-72 cyber-panel rounded-xl p-3.5 z-20 flex flex-col justify-between overflow-y-auto">
+            <div>
+                <div class="flex items-center justify-between border-b border-slate-800 pb-2">
+                    <div class="flex items-center gap-2">
+                        <span id="insp-color-dot" class="w-3 h-3 rounded-full bg-cyan-400"></span>
+                        <div>
+                            <h2 id="insp-title" class="font-display font-bold text-sm text-white leading-tight">PULSE TURRET</h2>
+                            <span id="insp-level" class="text-[10px] font-display text-cyan-400">Level 1 // MK-1</span>
+                        </div>
+                    </div>
+                    <button id="btn-close-inspector" class="text-slate-400 hover:text-white p-1 rounded">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
+                        </svg>
+                    </button>
+                </div>
+
+                <p id="insp-desc" class="text-[11px] text-slate-300 mt-2 leading-relaxed">
+                    Light kinetic bolt repeater. Relies on Aether Tech upgrades and Overclocking to scale.
+                </p>
+
+                <!-- Stats Grid -->
+                <div class="grid grid-cols-2 gap-1.5 my-2.5">
+                    <div class="bg-slate-900/90 border border-slate-800/80 p-2 rounded-lg">
+                        <div class="text-[10px] text-slate-400">DAMAGE</div>
+                        <div class="font-display font-bold text-xs text-white">
+                            <span id="insp-dmg">14</span>
+                            <span id="insp-dmg-next" class="text-emerald-400 text-[10px] ml-1">+4</span>
+                        </div>
+                    </div>
+                    <div class="bg-slate-900/90 border border-slate-800/80 p-2 rounded-lg">
+                        <div class="text-[10px] text-slate-400">FIRE RATE</div>
+                        <div class="font-display font-bold text-xs text-white">
+                            <span id="insp-rate">2.3/s</span>
+                            <span id="insp-rate-next" class="text-emerald-400 text-[10px] ml-1">+0.2</span>
+                        </div>
+                    </div>
+                    <div class="bg-slate-900/90 border border-slate-800/80 p-2 rounded-lg">
+                        <div class="text-[10px] text-slate-400">RANGE</div>
+                        <div class="font-display font-bold text-xs text-white">
+                            <span id="insp-range">128</span>
+                            <span id="insp-range-next" class="text-emerald-400 text-[10px] ml-1">+6</span>
+                        </div>
+                    </div>
+                    <div class="bg-slate-900/90 border border-slate-800/80 p-2 rounded-lg">
+                        <div class="text-[10px] text-slate-400">CONFIRMED KILLS</div>
+                        <div id="insp-kills" class="font-display font-bold text-xs text-amber-400">0</div>
+                    </div>
+                </div>
+
+                <!-- Target Priority Selector -->
+                <div class="mb-2.5">
+                    <div class="text-[10px] font-display uppercase tracking-wider text-slate-400 mb-1">TARGET PRIORITY</div>
+                    <div class="grid grid-cols-4 gap-1 bg-slate-950 p-1 rounded-lg border border-slate-800">
+                        <button data-prio="first" class="prio-btn py-1 rounded text-[11px] font-semibold">First</button>
+                        <button data-prio="strong" class="prio-btn py-1 rounded text-[11px] font-semibold">Strong</button>
+                        <button data-prio="weak" class="prio-btn py-1 rounded text-[11px] font-semibold">Weak</button>
+                        <button data-prio="close" class="prio-btn py-1 rounded text-[11px] font-semibold">Close</button>
+                    </div>
+                </div>
+
+                <!-- Level-3 Aether Overclock Module -->
+                <div class="bg-purple-950/30 border border-purple-500/40 rounded-lg p-2.5 mb-2">
+                    <div class="flex items-center justify-between mb-1">
+                        <span class="text-[10px] font-display font-bold text-purple-300 uppercase tracking-wider">AETHER OVERCLOCK</span>
+                        <span id="insp-spec-status" class="text-[9px] bg-purple-950 text-purple-300 px-1.5 py-0.5 rounded border border-purple-500/40">REQ LVL 3</span>
+                    </div>
+                    <div id="insp-spec-name" class="text-xs font-display font-bold text-white">Aether Sabot Rounds</div>
+                    <p id="insp-spec-desc" class="text-[10px] text-slate-300 mt-0.5 leading-snug">Bolts ricochet to 2 additional enemies for 75% damage and bypass 45% of enemy armor.</p>
+                    <button id="btn-spec-tower" class="cyber-btn w-full mt-2 bg-purple-600/30 hover:bg-purple-600/50 border border-purple-400/50 text-purple-100 font-display font-bold text-[11px] py-1.5 px-2.5 rounded-lg flex items-center justify-between">
+                        <span>LOCKED (LVL 3)</span>
+                        <span id="insp-spec-cost" class="text-amber-300">110G + 20A</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Upgrade & Salvage Actions -->
+            <div class="flex flex-col gap-1.5 pt-2 border-t border-slate-800">
+                <button id="btn-upgrade-tower" class="cyber-btn w-full bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/50 text-emerald-200 font-display font-bold text-xs py-2 px-3 rounded-lg flex items-center justify-between">
+                    <span>UPGRADE LEVEL</span>
+                    <span id="insp-upgrade-cost" class="text-amber-300">55 G</span>
+                </button>
+                <button id="btn-sell-tower" class="cyber-btn w-full bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/30 text-rose-300 font-display font-semibold text-xs py-1.5 px-3 rounded-lg flex items-center justify-between">
+                    <span>SALVAGE TURRET</span>
+                    <span id="insp-sell-val" class="text-amber-300">+52 G</span>
+                </button>
+            </div>
+        </aside>
+    </main>
+
+    <!-- BOTTOM TACTICAL DOCK: BUILD ARSENAL & GLOBAL ABILITIES -->
+    <footer class="cyber-panel z-20 mx-2 mb-2 px-3 py-2 rounded-xl flex flex-wrap items-center justify-between gap-2">
+        <!-- Turret Build Buttons -->
+        <div class="flex items-center gap-1.5 overflow-x-auto py-0.5 max-w-full">
+            <button data-tower="pulse" class="tower-select-btn cyber-btn group flex items-center gap-2 bg-slate-950 hover:bg-slate-800/90 border border-slate-800 px-2.5 py-1.5 rounded-xl text-left shrink-0">
+                <div class="w-7 h-7 rounded-lg bg-cyan-500/15 border border-cyan-400/50 flex items-center justify-center shrink-0">
+                    <div class="w-3 h-3 rounded-full bg-cyan-400 shadow-[0_0_8px_#00f3ff]"></div>
+                </div>
+                <div>
+                    <div class="flex items-center gap-1.5">
+                        <span class="font-display font-bold text-xs text-slate-100">PULSE</span>
+                        <span class="text-[10px] bg-slate-800 text-slate-400 px-1 rounded hidden sm:inline">1</span>
+                    </div>
+                    <div id="cost-pulse" class="text-[11px] font-display font-bold text-amber-400">75 G</div>
+                </div>
+            </button>
+
+            <button data-tower="cryo" class="tower-select-btn cyber-btn group flex items-center gap-2 bg-slate-950 hover:bg-slate-800/90 border border-slate-800 px-2.5 py-1.5 rounded-xl text-left shrink-0">
+                <div class="w-7 h-7 rounded-lg bg-blue-500/15 border border-blue-400/50 flex items-center justify-center shrink-0">
+                    <div class="w-3 h-3 rotate-45 bg-blue-400 shadow-[0_0_8px_#60a5fa]"></div>
+                </div>
+                <div>
+                    <div class="flex items-center gap-1.5">
+                        <span class="font-display font-bold text-xs text-slate-100">CRYO</span>
+                        <span class="text-[10px] bg-slate-800 text-slate-400 px-1 rounded hidden sm:inline">2</span>
+                    </div>
+                    <div id="cost-cryo" class="text-[11px] font-display font-bold text-amber-400">165 G</div>
+                </div>
+            </button>
+
+            <button data-tower="artillery" class="tower-select-btn cyber-btn group flex items-center gap-2 bg-slate-950 hover:bg-slate-800/90 border border-slate-800 px-2.5 py-1.5 rounded-xl text-left shrink-0">
+                <div class="w-7 h-7 rounded-lg bg-orange-500/15 border border-orange-400/50 flex items-center justify-center shrink-0">
+                    <div class="w-3.5 h-3.5 rounded-sm bg-orange-400 shadow-[0_0_8px_#fb923c]"></div>
+                </div>
+                <div>
+                    <div class="flex items-center gap-1.5">
+                        <span class="font-display font-bold text-xs text-slate-100">PLASMA</span>
+                        <span class="text-[10px] bg-slate-800 text-slate-400 px-1 rounded hidden sm:inline">3</span>
+                    </div>
+                    <div id="cost-artillery" class="text-[11px] font-display font-bold text-amber-400">320 G</div>
+                </div>
+            </button>
+
+            <button data-tower="tesla" class="tower-select-btn cyber-btn group flex items-center gap-2 bg-slate-950 hover:bg-slate-800/90 border border-slate-800 px-2.5 py-1.5 rounded-xl text-left shrink-0">
+                <div class="w-7 h-7 rounded-lg bg-purple-500/15 border border-purple-400/50 flex items-center justify-center shrink-0">
+                    <div class="w-3 h-3 rounded-full border-2 border-purple-400 shadow-[0_0_8px_#c084fc]"></div>
+                </div>
+                <div>
+                    <div class="flex items-center gap-1.5">
+                        <span class="font-display font-bold text-xs text-slate-100">TESLA</span>
+                        <span class="text-[10px] bg-slate-800 text-slate-400 px-1 rounded hidden sm:inline">4</span>
+                    </div>
+                    <div id="cost-tesla" class="text-[11px] font-display font-bold text-amber-400">540 G</div>
+                </div>
+            </button>
+
+            <button data-tower="prism" class="tower-select-btn cyber-btn group flex items-center gap-2 bg-slate-950 hover:bg-slate-800/90 border border-slate-800 px-2.5 py-1.5 rounded-xl text-left shrink-0">
+                <div class="w-7 h-7 rounded-lg bg-rose-500/15 border border-rose-400/50 flex items-center justify-center shrink-0">
+                    <div class="w-0 h-0 border-l-[6px] border-l-transparent border-r-[6px] border-r-transparent border-b-[10px] border-b-rose-400"></div>
+                </div>
+                <div>
+                    <div class="flex items-center gap-1.5">
+                        <span class="font-display font-bold text-xs text-slate-100">PRISM</span>
+                        <span class="text-[10px] bg-slate-800 text-slate-400 px-1 rounded hidden sm:inline">5</span>
+                    </div>
+                    <div id="cost-prism" class="text-[11px] font-display font-bold text-amber-400">880 G</div>
+                </div>
+            </button>
+
+            <button id="btn-cancel-build" class="hidden cyber-btn bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-600 px-2.5 py-1.5 rounded-xl text-xs font-display font-bold shrink-0">
+                ESC
+            </button>
+        </div>
+
+        <!-- Pilot Info & Global Tactical Abilities -->
+        <div class="flex items-center gap-2 ml-auto">
+            <div class="hidden xl:flex items-center gap-1.5 text-[11px] text-slate-400 bg-slate-950/70 px-2.5 py-1.5 rounded-lg border border-slate-800/80">
+                <span class="w-2 h-2 rounded-full bg-cyan-400 animate-pulse"></span>
+                <span>Pilot Drone: <strong class="text-slate-200">WASD / Click</strong> to harvest <strong class="text-purple-400">Aether Shards</strong></span>
+            </div>
+
+            <button id="ability-emp" class="cyber-btn flex items-center gap-1.5 bg-slate-950 hover:bg-slate-900 border border-cyan-500/40 px-2.5 py-1.5 rounded-xl text-left" title="Orbital EMP: Stun all enemies and strip shields (Hotkey: Q)">
+                <div class="text-xs font-display font-bold text-cyan-300">EMP <span class="text-[10px] bg-slate-800 text-slate-300 px-1 rounded ml-1">Q</span></div>
+                <div id="cd-emp" class="text-[10px] text-slate-400 font-semibold">RDY</div>
+            </button>
+
+            <button id="ability-overdrive" class="cyber-btn flex items-center gap-1.5 bg-slate-950 hover:bg-slate-900 border border-purple-500/40 px-2.5 py-1.5 rounded-xl text-left" title="Hyper Overdrive: +85% Turret fire rate for 8s (Hotkey: E)">
+                <div class="text-xs font-display font-bold text-purple-300">OVERDRIVE <span class="text-[10px] bg-slate-800 text-slate-300 px-1 rounded ml-1">E</span></div>
+                <div id="cd-overdrive" class="text-[10px] text-slate-400 font-semibold">RDY</div>
+            </button>
+
+            <button id="ability-nuke" class="cyber-btn flex items-center gap-1.5 bg-slate-950 hover:bg-slate-900 border border-rose-500/40 px-2.5 py-1.5 rounded-xl text-left" title="Aether Core Nova: Massive tactical battlefield detonation (Hotkey: R)">
+                <div class="text-xs font-display font-bold text-rose-300">NOVA <span class="text-[10px] bg-slate-800 text-slate-300 px-1 rounded ml-1">R</span></div>
+                <div id="cd-nuke" class="text-[10px] text-slate-400 font-semibold">RDY</div>
+            </button>
+        </div>
+    </footer>
+
+    <!-- TECH LAB MODAL (12-NODE SHARD UPGRADE TREE) -->
+    <div id="tech-modal" class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-md flex items-center justify-center p-3">
+        <div class="cyber-panel max-w-4xl w-full max-h-[92vh] rounded-2xl flex flex-col overflow-hidden border border-purple-500/40 shadow-[0_0_40px_rgba(168,85,247,0.25)]">
+            <!-- Modal Header -->
+            <div class="p-4 border-b border-slate-800 flex items-center justify-between bg-slate-900/60">
+                <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 rounded-xl bg-purple-500/20 border border-purple-400/50 flex items-center justify-center">
+                        <svg class="w-6 h-6 text-purple-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19.428 15.428a2 2 0 00-1.022-.547l-2.387-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M8 4h8l-1 1v5.172a2 2 0 00.586 1.414l5 5c1.26 1.26.367 3.414-1.415 3.414H4.828c-1.782 0-2.674-2.154-1.414-3.414l5-5A2 2 0 009 10.172V5L8 4z"/>
+                        </svg>
+                    </div>
+                    <div>
+                        <h2 class="font-display font-extrabold text-lg text-white">AETHER TECH LAB</h2>
+                        <p class="text-xs text-slate-400">Reinvest collected Aether Shards into permanent combat matrices & tactical augments.</p>
+                    </div>
+                </div>
+
+                <div class="flex items-center gap-4">
+                    <div class="flex items-center gap-2 bg-slate-950 px-3 py-1.5 rounded-xl border border-purple-500/40">
+                        <svg class="w-4 h-4 text-purple-400" fill="currentColor" viewBox="0 0 20 20">
+                            <path d="M10 1l6 6-6 12L4 7l6-6zm0 2.83L6.24 7 10 14.52 13.76 7 10 3.83z"/>
+                        </svg>
+                        <span id="modal-aether-count" class="font-display font-bold text-sm text-purple-400">6</span>
+                    </div>
+                    <button id="btn-close-tech" class="cyber-btn bg-slate-900 hover:bg-slate-800 text-slate-300 p-2 rounded-xl border border-slate-700">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
+                        </svg>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Tech Tree Grid -->
+            <div class="p-4 overflow-y-auto space-y-4">
+                <!-- Branch 1: Turret Enhancements -->
+                <div>
+                    <h3 class="text-xs font-display font-bold text-cyan-400 uppercase tracking-wider mb-2 flex items-center gap-1.5">
+                        <span class="w-2 h-2 rounded-full bg-cyan-400"></span>
+                        Branch I: Turret Firepower Matrices
+                    </h3>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5" id="tech-branch-turrets"></div>
+                </div>
+
+                <!-- Branch 2: Drone & Harvester Systems -->
+                <div>
+                    <h3 class="text-xs font-display font-bold text-purple-400 uppercase tracking-wider mb-2 flex items-center gap-1.5">
+                        <span class="w-2 h-2 rounded-full bg-purple-400"></span>
+                        Branch II: Core Drone & Resonance Systems
+                    </h3>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5" id="tech-branch-drone"></div>
+                </div>
+
+                <!-- Branch 3: Tactical Overdrives & Economy -->
+                <div>
+                    <h3 class="text-xs font-display font-bold text-amber-400 uppercase tracking-wider mb-2 flex items-center gap-1.5">
+                        <span class="w-2 h-2 rounded-full bg-amber-400"></span>
+                        Branch III: Logistics & Overcharge Protocols
+                    </h3>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5" id="tech-branch-tactics"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- TACTICAL MANUAL MODAL -->
+    <div id="help-modal" class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-md flex items-center justify-center p-3">
+        <div class="cyber-panel max-w-lg w-full rounded-2xl p-4 flex flex-col gap-3 border border-slate-700">
+            <div class="flex items-center justify-between border-b border-slate-800 pb-2">
+                <h3 class="font-display font-bold text-base text-white">TACTICAL FIELD MANUAL</h3>
+                <button id="btn-close-help" class="text-slate-400 hover:text-white p-1">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                </button>
+            </div>
+            <div class="text-xs text-slate-300 space-y-2 leading-relaxed">
+                <p>• <strong class="text-cyan-300">Pre-Calibrated DPS Curve:</strong> Waves are calibrated so that under proper defense placement, enemies push roughly ~65% along the path. Early waves ease you into the layout; around Wave 5 the challenge catches up, and by Wave 20 every upgrade is crucial.</p>
+                <p>• <strong class="text-purple-300">Aether Shard Reliance:</strong> Enemies drop purple Aether Shards. Fly your Command Drone (<strong class="text-white">WASD or Click/Tap</strong>) near them to vacuum them up. Spend shards in the <strong class="text-purple-400">Tech Lab</strong> to unlock multiplicative scaling.</p>
+                <p>• <strong class="text-amber-300">Live Maze Hover Preview:</strong> Hovering with a turret selected recalculates the enemy path in real-time in glowing amber, showing how many tiles of extra delay you add to the maze.</p>
+                <p>• <strong class="text-rose-300">Global Strike Cooldowns:</strong> Tap <strong class="text-white">Q (EMP)</strong> to stun and strip shields, <strong class="text-white">E (Overdrive)</strong> for 8s of rapid fire, and <strong class="text-white">R (Nova)</strong> for screen-wide clearance.</p>
+            </div>
+            <button id="btn-help-ok" class="cyber-btn w-full bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-display font-bold py-2 rounded-xl text-xs mt-1">ACKNOWLEDGE</button>
+        </div>
+    </div>
+
+    <!-- GAME OVER / VICTORY MODAL -->
+    <div id="gameover-modal" class="hidden fixed inset-0 z-50 bg-slate-950/90 backdrop-blur-md flex items-center justify-center p-4">
+        <div class="cyber-panel max-w-sm w-full rounded-2xl p-5 text-center flex flex-col items-center gap-3 border border-slate-700">
+            <div id="gameover-icon" class="w-14 h-14 rounded-2xl flex items-center justify-center"></div>
+            <div>
+                <h2 id="gameover-title" class="font-display font-black text-xl text-white">MISSION COMPLETED</h2>
+                <p id="gameover-desc" class="text-xs text-slate-300 mt-1">Aether Defense matrix intact.</p>
+            </div>
+            <div class="w-full bg-slate-900/90 border border-slate-800 p-3 rounded-xl text-xs flex justify-around font-display">
+                <div><span class="text-slate-400 block text-[10px]">WAVES SURVIVED</span><span id="gameover-wave" class="text-cyan-400 font-bold text-sm">20</span></div>
+                <div><span class="text-slate-400 block text-[10px]">FINAL SCORE</span><span id="gameover-score" class="text-amber-400 font-bold text-sm">0</span></div>
+                <div><span class="text-slate-400 block text-[10px]">SHARDS HARVESTED</span><span id="gameover-shards" class="text-purple-400 font-bold text-sm">0</span></div>
+            </div>
+            <button id="btn-restart" class="cyber-btn w-full bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-display font-bold py-2.5 rounded-xl text-xs shadow-[0_0_20px_rgba(0,243,255,0.4)]">
+                DEPLOY NEW DEFENSE
+            </button>
+        </div>
+    </div>
+
+    <!-- MAIN JAVASCRIPT GAME LOGIC -->
+    <script>
+        // --- SYNTHESIZED PROCEDURAL WEB AUDIO (Tone & SFX Engine) ---
+        class SoundEngine {
+            constructor() {
+                this.ctx = null;
+                this.muted = false;
+            }
+            init() {
+                if (!this.ctx) {
+                    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                    if (AudioCtx) this.ctx = new AudioCtx();
+                }
+                if (this.ctx && this.ctx.state === 'suspended') {
+                    this.ctx.resume();
+                }
+            }
+            playTone(freq, type, duration, vol = 0.1, slideFreq = null) {
+                if (this.muted || !this.ctx) return;
+                try {
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = type;
+                    osc.frequency.setValueAtTime(freq, this.ctx.currentTime);
+                    if (slideFreq) {
+                        osc.frequency.exponentialRampToValueAtTime(Math.max(20, slideFreq), this.ctx.currentTime + duration);
+                    }
+                    gain.gain.setValueAtTime(vol, this.ctx.currentTime);
+                    gain.gain.exponentialRampToValueAtTime(0.0001, this.ctx.currentTime + duration);
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start();
+                    osc.stop(this.ctx.currentTime + duration);
+                } catch(e) {}
+            }
+            shootPulse() { this.playTone(420, 'square', 0.08, 0.05, 180); }
+            shootCryo() { this.playTone(680, 'sine', 0.15, 0.06, 260); }
+            shootArtillery() { this.playTone(140, 'triangle', 0.35, 0.12, 40); }
+            shootTesla() { this.playTone(850, 'sawtooth', 0.12, 0.06, 90); }
+            droneLaser() { this.playTone(580, 'sine', 0.06, 0.04, 300); }
+            hit() { this.playTone(200, 'square', 0.05, 0.03, 80); }
+            kill() { this.playTone(320, 'triangle', 0.12, 0.07, 700); }
+            shard() { this.playTone(920, 'sine', 0.18, 0.09, 1400); }
+            build() { this.playTone(300, 'sine', 0.1, 0.08, 600); }
+            upgrade() { this.playTone(440, 'triangle', 0.22, 0.1, 880); }
+            alarm() { this.playTone(220, 'sawtooth', 0.28, 0.14, 180); }
+            emp() { this.playTone(900, 'sine', 0.6, 0.18, 120); }
+            nova() { this.playTone(80, 'sawtooth', 0.8, 0.25, 30); }
+        }
+
+        const sfx = new SoundEngine();
+
+        // --- MATHEMATICAL DPS & CALIBRATION FORMULAS ---
+        // Pre-calculates target defensive DPS so enemies push ~65% along the path.
+        // Transit time is ~22 seconds across average 26-tile maze.
+        function getWaveTargetDPS(wave) {
+            // Wave 1 begins humble (~32 DPS needed), smoothly scales to ~58 at wave 5 (parity point),
+            // and accelerates into mid/late game where synergetic towers + tech are required.
+            if (wave <= 5) {
+                return 32 + (wave - 1) * 7.5; // Wave 1: 32, Wave 5: 62 DPS
+            }
+            return 62 * Math.pow(1.175, wave - 5); // Smooth compound scaling after wave 5
+        }
+
+        // --- TOWER BALANCE DEFINITIONS (Steady Level Scaling, No Sudden Level 3 Overpower) ---
+        const TOWER_TYPES = {
+            pulse: {
+                id: 'pulse',
+                name: 'Pulse Turret',
+                cost: 75,
+                color: '#00f3ff',
+                desc: 'Rapid kinetic repeater. Consistent single-target DPS with balanced upgrades.',
+                damage: 14,
+                fireRate: 2.3, // 32.2 base DPS
+                range: 125,
+                projSpeed: 520,
+                upgCost: 55,
+                dmgScale: 1.25, // Steady +25% per level, no exponential spikes
+                rangeScale: 1.05,
+                rateScale: 1.05,
+                specName: 'Aether Sabot Rounds',
+                specDesc: 'Bolts ricochet to 2 extra enemies for 60% damage and ignore 35% armor.',
+                specGold: 110,
+                specAether: 18
+            },
+            cryo: {
+                id: 'cryo',
+                name: 'Cryo Spire',
+                cost: 165,
+                color: '#60a5fa',
+                desc: 'Chills targets, reducing move speed by 40% and increasing damage taken.',
+                damage: 22,
+                fireRate: 1.6, // 35.2 base DPS + utility
+                range: 135,
+                projSpeed: 440,
+                slowFactor: 0.60,
+                slowDuration: 2.8,
+                upgCost: 115,
+                dmgScale: 1.26,
+                rangeScale: 1.05,
+                rateScale: 1.06,
+                specName: 'Absolute Zero',
+                specDesc: 'Chilled enemies take +25% more damage from all weapons and shatter on death.',
+                specGold: 180,
+                specAether: 25
+            },
+            artillery: {
+                id: 'artillery',
+                name: 'Plasma Mortar',
+                cost: 320,
+                color: '#fb923c',
+                desc: 'Lobbed plasma shells dealing wide-area splash damage and peeling armor.',
+                damage: 115,
+                fireRate: 0.72, // 82.8 base splash DPS
+                range: 200,
+                projSpeed: 330,
+                splashRadius: 75,
+                upgCost: 220,
+                dmgScale: 1.28,
+                rangeScale: 1.05,
+                rateScale: 1.05,
+                specName: 'Thermobaric Pool',
+                specDesc: '+35% blast radius; leaves molten plasma on the ground dealing 40% DPS.',
+                specGold: 310,
+                specAether: 38
+            },
+            tesla: {
+                id: 'tesla',
+                name: 'Tesla Coil',
+                cost: 540,
+                color: '#c084fc',
+                desc: 'Instant chain lightning jumps across up to 5 enemies with heavy shield damage.',
+                damage: 135,
+                fireRate: 1.25, // 168.7 chain DPS
+                range: 155,
+                chainCount: 5,
+                chainRange: 110,
+                upgCost: 360,
+                dmgScale: 1.28,
+                rangeScale: 1.05,
+                rateScale: 1.06,
+                specName: 'Storm Overcharge',
+                specDesc: 'Chains to 8 targets, deals 200% shield damage, and micro-stuns for 0.25s.',
+                specGold: 480,
+                specAether: 50
+            },
+            prism: {
+                id: 'prism',
+                name: 'Prism Beamer',
+                cost: 880,
+                color: '#f43f5e',
+                desc: 'Continuous focus laser locking onto single targets, ramping up damage over time.',
+                damage: 240, // Max base ramp DPS
+                fireRate: 10,
+                range: 195,
+                upgCost: 580,
+                dmgScale: 1.30,
+                rangeScale: 1.06,
+                rateScale: 1.05,
+                specName: 'Singularity Beams',
+                specDesc: 'Splits laser to melt 2 secondary targets at 60% power and ignores armor.',
+                specGold: 720,
+                specAether: 68
+            }
+        };
+
+        // --- ENEMY BALANCED BASE STATS & SCALING ---
+        const ENEMY_TYPES = {
+            scout: { name: 'Vanguard Scout', hp: 42, speed: 82, gold: 5, aetherChance: 0.32, color: '#38bdf8', radius: 8, shape: 'triangle' },
+            strider: { name: 'Phase Strider', hp: 70, speed: 110, gold: 7, aetherChance: 0.38, color: '#facc15', radius: 7, shape: 'diamond' },
+            brute: { name: 'Ironclad Brute', hp: 260, speed: 48, gold: 13, armor: 0.25, aetherChance: 0.55, color: '#f97316', radius: 13, shape: 'square' },
+            wraith: { name: 'Phase Wraith', hp: 150, speed: 78, shields: 110, gold: 16, aetherChance: 0.60, color: '#a855f7', radius: 10, shape: 'hexagon', phaseShield: true },
+            boss: { name: 'Aether Dreadnought', hp: 1450, speed: 38, armor: 0.35, shields: 550, gold: 65, aetherChance: 1.0, aetherCount: 6, color: '#ef4444', radius: 19, shape: 'octagon', isBoss: true }
+        };
+
+        // --- 12-NODE TECH LAB DEFINITIONS ---
+        const TECH_NODES = [
+            // Branch I: Turrets
+            { id: 't_dmg', branch: 'turrets', name: 'Kinetic Capacitors', desc: '+12% Base Turret Damage per rank.', cost: 8, costInc: 6, maxRank: 5, rank: 0 },
+            { id: 't_rate', branch: 'turrets', name: 'Accelerated Loaders', desc: '+8% Turret Fire Rate per rank.', cost: 10, costInc: 8, maxRank: 4, rank: 0 },
+            { id: 't_range', branch: 'turrets', name: 'Targeting Arrays', desc: '+10% Turret Engagement Range per rank.', cost: 8, costInc: 6, maxRank: 4, rank: 0 },
+            { id: 't_pierce', branch: 'turrets', name: 'Quantum Core Sabot', desc: '+15% Armor Piercing across all weapons.', cost: 16, costInc: 12, maxRank: 3, rank: 0 },
+
+            // Branch II: Drone Systems
+            { id: 'd_dmg', branch: 'drone', name: 'Core Blaster Output', desc: '+35% Command Drone Laser Damage.', cost: 6, costInc: 5, maxRank: 5, rank: 0 },
+            { id: 'd_magnet', branch: 'drone', name: 'Graviton Siphon', desc: '+45% Aether Shard Magnetic Pull Radius.', cost: 6, costInc: 4, maxRank: 4, rank: 0 },
+            { id: 'd_aura', branch: 'drone', name: 'Command Resonance', desc: 'Drone boosts nearby turrets fire rate by +15%.', cost: 14, costInc: 10, maxRank: 3, rank: 0 },
+            { id: 'd_speed', branch: 'drone', name: 'Ion Thrusters', desc: '+25% Drone Movement Velocity.', cost: 6, costInc: 4, maxRank: 3, rank: 0 },
+
+            // Branch III: Tactics & Economy
+            { id: 'e_gold', branch: 'tactics', name: 'Salvage Scanners', desc: '+15% Gold bounty from defeated hostiles.', cost: 10, costInc: 8, maxRank: 4, rank: 0 },
+            { id: 'e_aether', branch: 'tactics', name: 'Aether Enrichment', desc: '+20% higher chance for Shard drops.', cost: 12, costInc: 8, maxRank: 3, rank: 0 },
+            { id: 'e_cd', branch: 'tactics', name: 'Tactical Overcharge', desc: '-20% Cooldown on EMP, Overdrive, and Nova.', cost: 15, costInc: 12, maxRank: 3, rank: 0 },
+            { id: 'e_discount', branch: 'tactics', name: 'Nanite Assembly', desc: '-10% Gold cost for Turret Builds & Upgrades.', cost: 16, costInc: 12, maxRank: 3, rank: 0 }
+        ];
+
+        // --- GAME CORE STATE ---
+        const canvas = document.getElementById('game-canvas');
+        const ctx = canvas.getContext('2d');
+
+        const state = {
+            running: true,
+            speed: 1,
+            gold: 115,       // Just enough for 1 Pulse Turret (75 G) + modest buffer
+            aether: 6,       // Lean start: cannot afford Tech Lab until harvesting
+            lives: 12,
+            score: 0,
+            shardsHarvested: 0,
+            wave: 1,
+            maxWave: 20,
+            waveInProgress: false,
+            spawnQueue: [],
+            enemies: [],
+            towers: [],
+            projectiles: [],
+            particles: [],
+            shards: [],
+            floatingTexts: [],
+            selectedBuildType: null,
+            selectedTower: null,
+            mouseGrid: { c: -1, r: -1 },
+            mouseWorld: { x: 0, y: 0 },
+            gridCols: 26,
+            gridRows: 16,
+            cellSize: 40,
+            gridOffset: { x: 0, y: 0 },
+            startTile: { c: 0, r: 8 },
+            endTile: { c: 25, r: 8 },
+            currentPath: [],
+            hoverPath: [],
+            hoverPathBlocks: false,
+            keysDown: {},
+            overdriveActiveTimer: 0,
+            cooldowns: {
+                emp: 0,
+                overdrive: 0,
+                nuke: 0
+            },
+            maxCooldowns: {
+                emp: 26,
+                overdrive: 32,
+                nuke: 45
+            },
+            drone: {
+                x: 200,
+                y: 300,
+                vx: 0,
+                vy: 0,
+                speed: 240,
+                targetX: 200,
+                targetY: 300,
+                fireTimer: 0,
+                laserTarget: null,
+                laserTimer: 0
+            }
+        };
+
+        // --- GRID & DYNAMIC PATHFINDING (BFS Flow Field) ---
+        function initGridSize() {
+            const rect = canvas.getBoundingClientRect();
+            canvas.width = rect.width * window.devicePixelRatio;
+            canvas.height = rect.height * window.devicePixelRatio;
+            ctx.scale(window.devicePixelRatio, window.devicePixelRatio);
+
+            const availableWidth = rect.width;
+            const availableHeight = rect.height;
+
+            state.cellSize = Math.floor(Math.min(availableWidth / (state.gridCols + 1), availableHeight / (state.gridRows + 1)));
+            state.cellSize = Math.max(26, Math.min(52, state.cellSize));
+
+            state.gridOffset.x = Math.floor((availableWidth - (state.gridCols * state.cellSize)) / 2);
+            state.gridOffset.y = Math.floor((availableHeight - (state.gridRows * state.cellSize)) / 2);
+
+            state.currentPath = findPath();
+        }
+
+        function findPath(simulatedTowerTile = null) {
+            const grid = Array.from({ length: state.gridRows }, () => Array(state.gridCols).fill(0));
+
+            // Mark placed towers
+            for (const t of state.towers) {
+                if (t.r >= 0 && t.r < state.gridRows && t.c >= 0 && t.c < state.gridCols) {
+                    grid[t.r][t.c] = 1;
+                }
+            }
+
+            // Mark simulated hover preview placement
+            if (simulatedTowerTile && simulatedTowerTile.r >= 0 && simulatedTowerTile.r < state.gridRows && simulatedTowerTile.c >= 0 && simulatedTowerTile.c < state.gridCols) {
+                grid[simulatedTowerTile.r][simulatedTowerTile.c] = 1;
+            }
+
+            // Cannot block start and end tiles
+            if (grid[state.startTile.r][state.startTile.c] === 1 || grid[state.endTile.r][state.endTile.c] === 1) {
+                return null;
+            }
+
+            // BFS algorithm
+            const queue = [{ c: state.startTile.c, r: state.startTile.r, path: [{ c: state.startTile.c, r: state.startTile.r }] }];
+            const visited = Array.from({ length: state.gridRows }, () => Array(state.gridCols).fill(false));
+            visited[state.startTile.r][state.startTile.c] = true;
+
+            const dirs = [
+                { dc: 1, dr: 0 },
+                { dc: -1, dr: 0 },
+                { dc: 0, dr: 1 },
+                { dc: 0, dr: -1 }
+            ];
+
+            while (queue.length > 0) {
+                const cur = queue.shift();
+                if (cur.c === state.endTile.c && cur.r === state.endTile.r) {
+                    return cur.path;
+                }
+
+                for (const d of dirs) {
+                    const nc = cur.c + d.dc;
+                    const nr = cur.r + d.dr;
+
+                    if (nc >= 0 && nc < state.gridCols && nr >= 0 && nr < state.gridRows) {
+                        if (!visited[nr][nc] && grid[nr][nc] === 0) {
+                            visited[nr][nc] = true;
+                            queue.push({
+                                c: nc,
+                                r: nr,
+                                path: [...cur.path, { c: nc, r: nr }]
+                            });
+                        }
+                    }
+                }
+            }
+            return null; // Blocked!
+        }
+
+        function gridToWorld(c, r) {
+            return {
+                x: state.gridOffset.x + (c + 0.5) * state.cellSize,
+                y: state.gridOffset.y + (r + 0.5) * state.cellSize
+            };
+        }
+
+        function worldToGrid(x, y) {
+            const c = Math.floor((x - state.gridOffset.x) / state.cellSize);
+            const r = Math.floor((y - state.gridOffset.y) / state.cellSize);
+            return { c, r };
+        }
+
+        // --- MATH BALANCED WAVE GENERATOR ---
+        function createWave(waveNum) {
+            const queue = [];
+            // Target calibrated DPS for this wave
+            const targetDPS = getWaveTargetDPS(waveNum);
+
+            // Composition calculation based on wave milestone
+            let countScouts = 0, countStriders = 0, countBrutes = 0, countWraiths = 0, countBoss = 0;
+
+            if (waveNum === 1) {
+                // Wave 1: Ultra-easy introduction. 7 Scouts with low HP
+                countScouts = 7;
+            } else if (waveNum === 2) {
+                countScouts = 10;
+                countStriders = 3;
+            } else if (waveNum === 3) {
+                countScouts = 12;
+                countStriders = 6;
+                countBrutes = 1;
+            } else if (waveNum === 4) {
+                countScouts = 14;
+                countStriders = 8;
+                countBrutes = 2;
+            } else if (waveNum === 5) {
+                // Wave 5 Parity Check: First test of coordinated defense
+                countScouts = 14;
+                countStriders = 10;
+                countBrutes = 4;
+                countBoss = 1;
+            } else if (waveNum < 10) {
+                countScouts = 12 + waveNum * 2;
+                countStriders = 8 + waveNum * 2;
+                countBrutes = 3 + Math.floor(waveNum * 0.9);
+                countWraiths = waveNum >= 7 ? 2 + (waveNum - 6) * 2 : 0;
+            } else if (waveNum < 15) {
+                countStriders = 18 + waveNum;
+                countBrutes = 8 + waveNum;
+                countWraiths = 6 + (waveNum - 10) * 2;
+                if (waveNum % 5 === 0) countBoss = 1;
+            } else {
+                // High waves (16-20): High density requiring tech, overclocks, and synergies
+                countStriders = 22 + waveNum;
+                countBrutes = 12 + waveNum;
+                countWraiths = 10 + (waveNum - 14) * 2;
+                countBoss = waveNum === 20 ? 3 : 1;
+            }
+
+            // Smooth scaling multiplier: gentle early on, catches up at wave 5, accelerates to wave 20
+            const hpMult = waveNum <= 5
+                ? (0.85 + (waveNum - 1) * 0.08) // 0.85, 0.93, 1.01, 1.09, 1.17
+                : 1.17 * Math.pow(1.15, waveNum - 5);
+
+            function addUnits(typeKey, count, interval) {
+                for (let i = 0; i < count; i++) {
+                    queue.push({
+                        typeKey,
+                        delay: interval,
+                        hpMult: hpMult
+                    });
+                }
+            }
+
+            addUnits('scout', countScouts, 1.15);
+            addUnits('strider', countStriders, 0.95);
+            addUnits('brute', countBrutes, 1.4);
+            addUnits('wraith', countWraiths, 1.3);
+            if (countBoss > 0) addUnits('boss', countBoss, 2.2);
+
+            return queue;
+        }
+
+        // --- ENEMY CLASS ---
+        class Enemy {
+            constructor(typeKey, hpMultiplier = 1) {
+                const base = ENEMY_TYPES[typeKey];
+                this.typeKey = typeKey;
+                this.name = base.name;
+                this.maxHp = Math.round(base.hp * hpMultiplier);
+                this.hp = this.maxHp;
+                this.maxShields = base.shields ? Math.round(base.shields * hpMultiplier) : 0;
+                this.shields = this.maxShields;
+                this.armor = base.armor || 0;
+                this.speed = base.speed;
+                this.baseSpeed = base.speed;
+                this.gold = base.gold;
+                this.aetherChance = base.aetherChance;
+                this.aetherCount = base.aetherCount || 1;
+                this.color = base.color;
+                this.radius = base.radius;
+                this.shape = base.shape;
+                this.isBoss = !!base.isBoss;
+
+                // Path & Positioning
+                this.pathIndex = 0;
+                const startPos = gridToWorld(state.startTile.c, state.startTile.r);
+                this.x = startPos.x;
+                this.y = startPos.y;
+
+                // Status effects
+                this.slowTimer = 0;
+                this.slowFactor = 1;
+                this.stunTimer = 0;
+                this.phaseCooldown = 0;
+                this.moltenDoTTimer = 0;
+                this.pathDistanceTraveled = 0;
+            }
+
+            update(dt) {
+                if (this.stunTimer > 0) {
+                    this.stunTimer -= dt;
+                    return false;
+                }
+
+                // Slow duration
+                if (this.slowTimer > 0) {
+                    this.slowTimer -= dt;
+                    if (this.slowTimer <= 0) {
+                        this.slowFactor = 1;
+                    }
+                }
+
+                // Molten ground DoT from Thermobaric Overclock
+                if (this.moltenDoTTimer > 0) {
+                    this.moltenDoTTimer -= dt;
+                    this.hp -= 22 * dt;
+                    if (this.hp <= 0) return true;
+                }
+
+                if (this.phaseCooldown > 0) this.phaseCooldown -= dt;
+
+                const curSpeed = this.baseSpeed * this.slowFactor;
+                const moveDist = curSpeed * dt;
+                this.pathDistanceTraveled += moveDist;
+
+                // Move toward current path waypoint
+                if (state.currentPath && this.pathIndex < state.currentPath.length) {
+                    const targetCell = state.currentPath[this.pathIndex];
+                    const targetPos = gridToWorld(targetCell.c, targetCell.r);
+                    const dx = targetPos.x - this.x;
+                    const dy = targetPos.y - this.y;
+                    const dist = Math.hypot(dx, dy);
+
+                    if (dist < 4) {
+                        this.pathIndex++;
+                    } else {
+                        this.x += (dx / dist) * moveDist;
+                        this.y += (dy / dist) * moveDist;
+                    }
+                }
+
+                // Reached core exit
+                if (this.pathIndex >= (state.currentPath ? state.currentPath.length : 1)) {
+                    state.lives -= (this.isBoss ? 5 : 1);
+                    sfx.alarm();
+                    spawnFloatingText(this.x, this.y, this.isBoss ? '-5 INTEGRITY' : '-1 LIFE', '#f43f5e');
+                    updateHUD();
+                    if (state.lives <= 0) {
+                        triggerGameOver(false);
+                    }
+                    return true; // Remove from field
+                }
+
+                return false;
+            }
+
+            takeDamage(amount, isShieldBonus = 1, ignoresArmor = 0) {
+                let remainingDmg = amount;
+                const armorPierceRank = getTechRank('t_pierce');
+                const netIgnoreArmor = Math.min(1, ignoresArmor + armorPierceRank * 0.15);
+
+                // Shield mitigation
+                if (this.shields > 0) {
+                    const shieldDmg = remainingDmg * isShieldBonus;
+                    if (this.shields >= shieldDmg) {
+                        this.shields -= shieldDmg;
+                        remainingDmg = 0;
+                    } else {
+                        remainingDmg = (shieldDmg - this.shields) / isShieldBonus;
+                        this.shields = 0;
+                    }
+                }
+
+                // Armor mitigation
+                if (remainingDmg > 0) {
+                    const effectiveArmor = Math.max(0, this.armor * (1 - netIgnoreArmor));
+                    const finalDmg = remainingDmg * (1 - effectiveArmor);
+                    this.hp -= finalDmg;
+
+                    // Phase Wraith Teleport Reaction
+                    if (this.shape === 'hexagon' && this.phaseCooldown <= 0 && this.hp < this.maxHp * 0.6) {
+                        this.pathIndex = Math.min(state.currentPath.length - 2, this.pathIndex + 2);
+                        const forward = gridToWorld(state.currentPath[this.pathIndex].c, state.currentPath[this.pathIndex].r);
+                        this.x = forward.x;
+                        this.y = forward.y;
+                        this.phaseCooldown = 4.0;
+                        spawnParticles(this.x, this.y, '#c084fc', 12);
+                    }
+                }
+
+                sfx.hit();
+                return this.hp <= 0;
+            }
+
+            draw() {
+                ctx.save();
+                ctx.translate(this.x, this.y);
+
+                // Frozen / Chilled Aura
+                if (this.slowTimer > 0) {
+                    ctx.strokeStyle = 'rgba(96, 165, 250, 0.7)';
+                    ctx.lineWidth = 2;
+                    ctx.beginPath();
+                    ctx.arc(0, 0, this.radius + 4, 0, Math.PI * 2);
+                    ctx.stroke();
+                }
+
+                // Stun effect
+                if (this.stunTimer > 0) {
+                    ctx.strokeStyle = '#facc15';
+                    ctx.lineWidth = 1.5;
+                    ctx.beginPath();
+                    ctx.arc(0, 0, this.radius + 6, 0, Math.PI * 2);
+                    ctx.stroke();
+                }
+
+                // Enemy Body
+                ctx.fillStyle = this.color;
+                ctx.shadowColor = this.color;
+                ctx.shadowBlur = 8;
+                ctx.beginPath();
+
+                if (this.shape === 'triangle') {
+                    ctx.moveTo(this.radius, 0);
+                    ctx.lineTo(-this.radius, -this.radius * 0.7);
+                    ctx.lineTo(-this.radius, this.radius * 0.7);
+                    ctx.closePath();
+                } else if (this.shape === 'diamond') {
+                    ctx.moveTo(0, -this.radius);
+                    ctx.lineTo(this.radius, 0);
+                    ctx.lineTo(0, this.radius);
+                    ctx.lineTo(-this.radius, 0);
+                    ctx.closePath();
+                } else if (this.shape === 'square') {
+                    ctx.rect(-this.radius, -this.radius, this.radius * 2, this.radius * 2);
+                } else {
+                    ctx.arc(0, 0, this.radius, 0, Math.PI * 2);
+                }
+                ctx.fill();
+                ctx.shadowBlur = 0;
+
+                // Health & Shield Bars
+                const barWidth = Math.max(20, this.radius * 2.2);
+                const barHeight = 3.5;
+                const barY = -this.radius - 8;
+
+                // Background
+                ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
+                ctx.fillRect(-barWidth / 2, barY, barWidth, barHeight);
+
+                // HP
+                const hpPercent = Math.max(0, this.hp / this.maxHp);
+                ctx.fillStyle = hpPercent > 0.5 ? '#10b981' : (hpPercent > 0.25 ? '#f59e0b' : '#ef4444');
+                ctx.fillRect(-barWidth / 2, barY, barWidth * hpPercent, barHeight);
+
+                // Shield Bar if active
+                if (this.maxShields > 0) {
+                    const shieldPercent = Math.max(0, this.shields / this.maxShields);
+                    ctx.fillStyle = '#38bdf8';
+                    ctx.fillRect(-barWidth / 2, barY - 3, barWidth * shieldPercent, 2);
+                }
+
+                ctx.restore();
+            }
+        }
+
+        // --- TOWER CLASS ---
+        class Tower {
+            constructor(c, r, typeKey) {
+                this.c = c;
+                this.r = r;
+                const pos = gridToWorld(c, r);
+                this.x = pos.x;
+                this.y = pos.y;
+                this.typeKey = typeKey;
+                this.type = TOWER_TYPES[typeKey];
+
+                this.level = 1;
+                this.kills = 0;
+                this.specialized = false;
+                this.targetPriority = 'first'; // 'first', 'strong', 'weak', 'close'
+                this.cooldown = 0;
+                this.target = null;
+                this.beamRamp = 0; // For Prism Beamer
+                this.rotation = 0;
+            }
+
+            getDamage() {
+                const techDmgRank = getTechRank('t_dmg');
+                const techBonus = 1 + techDmgRank * 0.12;
+                const levelMult = Math.pow(this.type.dmgScale, this.level - 1);
+                let dmg = this.type.damage * levelMult * techBonus;
+                if (state.droneResonanceAuraActive) dmg *= 1.15;
+                return Math.round(dmg);
+            }
+
+            getFireRate() {
+                const techRateRank = getTechRank('t_rate');
+                const techBonus = 1 + techRateRank * 0.08;
+                const levelMult = Math.pow(this.type.rateScale, this.level - 1);
+                let rate = this.type.fireRate * levelMult * techBonus;
+                if (state.overdriveActiveTimer > 0) rate *= 1.85;
+                if (state.droneResonanceAuraActive) rate *= 1.15;
+                return rate;
+            }
+
+            getRange() {
+                const techRangeRank = getTechRank('t_range');
+                const techBonus = 1 + techRangeRank * 0.10;
+                const levelMult = Math.pow(this.type.rangeScale, this.level - 1);
+                return this.type.range * levelMult * techBonus;
+            }
+
+            getUpgradeCost() {
+                const discountRank = getTechRank('e_discount');
+                const mult = 1 - discountRank * 0.10;
+                return Math.round(this.type.upgCost * Math.pow(1.35, this.level - 1) * mult);
+            }
+
+            getSellValue() {
+                let invested = this.type.cost;
+                for (let l = 1; l < this.level; l++) {
+                    invested += Math.round(this.type.upgCost * Math.pow(1.35, l - 1));
+                }
+                if (this.specialized) invested += this.type.specGold;
+                return Math.round(invested * 0.70);
+            }
+
+            findTarget() {
+                const range = this.getRange();
+                const candidates = state.enemies.filter(e => Math.hypot(e.x - this.x, e.y - this.y) <= range);
+                if (candidates.length === 0) return null;
+
+                if (this.targetPriority === 'first') {
+                    // Highest pathDistanceTraveled
+                    return candidates.reduce((best, cur) => cur.pathDistanceTraveled > best.pathDistanceTraveled ? cur : best);
+                } else if (this.targetPriority === 'strong') {
+                    return candidates.reduce((best, cur) => cur.hp > best.hp ? cur : best);
+                } else if (this.targetPriority === 'weak') {
+                    return candidates.reduce((best, cur) => cur.hp < best.hp ? cur : best);
+                } else if (this.targetPriority === 'close') {
+                    return candidates.reduce((best, cur) => {
+                        const dCur = Math.hypot(cur.x - this.x, cur.y - this.y);
+                        const dBest = Math.hypot(best.x - this.x, best.y - this.y);
+                        return dCur < dBest ? cur : best;
+                    });
+                }
+                return candidates[0];
+            }
+
+            update(dt) {
+                this.cooldown -= dt;
+                this.target = this.findTarget();
+
+                if (this.target) {
+                    this.rotation = Math.atan2(this.target.y - this.y, this.target.x - this.x);
+                }
+
+                // Handle Prism Continuous Laser
+                if (this.typeKey === 'prism') {
+                    if (this.target) {
+                        this.beamRamp = Math.min(3.5, this.beamRamp + dt * 0.9);
+                        const tickDmg = (this.getDamage() / 10) * (1 + this.beamRamp * 0.6) * dt;
+                        const killed = this.target.takeDamage(tickDmg, 1.2, this.specialized ? 1.0 : 0.25);
+                        if (killed) {
+                            handleEnemyKill(this.target, this);
+                        }
+                    } else {
+                        this.beamRamp = Math.max(0, this.beamRamp - dt * 2.5);
+                    }
+                    return;
+                }
+
+                // Standard projectile / lightning firing
+                if (this.cooldown <= 0 && this.target) {
+                    this.fire();
+                    this.cooldown = 1 / this.getFireRate();
+                }
+            }
+
+            fire() {
+                if (!this.target) return;
+                const dmg = this.getDamage();
+
+                if (this.typeKey === 'pulse') {
+                    sfx.shootPulse();
+                    state.projectiles.push(new Projectile(this.x, this.y, this.target, {
+                        speed: this.type.projSpeed,
+                        damage: dmg,
+                        color: this.type.color,
+                        type: 'bullet',
+                        ricochet: this.specialized ? 2 : 0,
+                        ignoresArmor: this.specialized ? 0.35 : 0,
+                        sourceTower: this
+                    }));
+                } else if (this.typeKey === 'cryo') {
+                    sfx.shootCryo();
+                    state.projectiles.push(new Projectile(this.x, this.y, this.target, {
+                        speed: this.type.projSpeed,
+                        damage: dmg,
+                        color: this.type.color,
+                        type: 'cryo',
+                        slowFactor: this.type.slowFactor,
+                        slowDuration: this.type.slowDuration,
+                        specialized: this.specialized,
+                        sourceTower: this
+                    }));
+                } else if (this.typeKey === 'artillery') {
+                    sfx.shootArtillery();
+                    state.projectiles.push(new Projectile(this.x, this.y, this.target, {
+                        speed: this.type.projSpeed,
+                        damage: dmg,
+                        color: this.type.color,
+                        type: 'shell',
+                        splashRadius: this.specialized ? this.type.splashRadius * 1.35 : this.type.splashRadius,
+                        specialized: this.specialized,
+                        sourceTower: this
+                    }));
+                } else if (this.typeKey === 'tesla') {
+                    sfx.shootTesla();
+                    // Instant chain lightning
+                    chainLightning(this.x, this.y, this.target, dmg, this.type.chainCount, this.type.chainRange, this.specialized, this);
+                }
+            }
+
+            draw() {
+                ctx.save();
+                ctx.translate(this.x, this.y);
+
+                // Base Pad
+                ctx.fillStyle = '#0f172a';
+                ctx.strokeStyle = this.type.color;
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.rect(-state.cellSize * 0.42, -state.cellSize * 0.42, state.cellSize * 0.84, state.cellSize * 0.84);
+                ctx.fill();
+                ctx.stroke();
+
+                // Turret Head Rotation
+                ctx.rotate(this.rotation);
+
+                ctx.fillStyle = this.specialized ? '#c084fc' : this.type.color;
+                ctx.shadowColor = this.type.color;
+                ctx.shadowBlur = this.specialized ? 12 : 6;
+
+                if (this.typeKey === 'pulse') {
+                    ctx.fillRect(0, -3, 14, 6);
+                    ctx.beginPath();
+                    ctx.arc(0, 0, 8, 0, Math.PI * 2);
+                    ctx.fill();
+                } else if (this.typeKey === 'cryo') {
+                    ctx.beginPath();
+                    ctx.moveTo(12, 0);
+                    ctx.lineTo(-6, -8);
+                    ctx.lineTo(-6, 8);
+                    ctx.closePath();
+                    ctx.fill();
+                } else if (this.typeKey === 'artillery') {
+                    ctx.fillRect(-2, -5, 18, 10);
+                    ctx.beginPath();
+                    ctx.arc(-2, 0, 9, 0, Math.PI * 2);
+                    ctx.fill();
+                } else if (this.typeKey === 'tesla') {
+                    ctx.beginPath();
+                    ctx.arc(0, 0, 9, 0, Math.PI * 2);
+                    ctx.stroke();
+                    ctx.beginPath();
+                    ctx.arc(0, 0, 4, 0, Math.PI * 2);
+                    ctx.fill();
+                } else if (this.typeKey === 'prism') {
+                    ctx.beginPath();
+                    ctx.moveTo(14, 0);
+                    ctx.lineTo(-8, -9);
+                    ctx.lineTo(-8, 9);
+                    ctx.closePath();
+                    ctx.fill();
+                }
+
+                ctx.shadowBlur = 0;
+                ctx.restore();
+
+                // Prism continuous laser draw
+                if (this.typeKey === 'prism' && this.target && this.beamRamp > 0.1) {
+                    ctx.strokeStyle = '#f43f5e';
+                    ctx.lineWidth = 2 + this.beamRamp * 1.5;
+                    ctx.shadowColor = '#f43f5e';
+                    ctx.shadowBlur = 10;
+                    ctx.beginPath();
+                    ctx.moveTo(this.x, this.y);
+                    ctx.lineTo(this.target.x, this.target.y);
+                    ctx.stroke();
+                    ctx.shadowBlur = 0;
+                }
+
+                // Level Badges
+                ctx.fillStyle = '#ffffff';
+                ctx.font = 'bold 9px Orbitron, sans-serif';
+                ctx.textAlign = 'center';
+                ctx.fillText(`L${this.level}`, this.x, this.y + state.cellSize * 0.4);
+            }
+        }
+
+        // --- PROJECTILE CLASS ---
+        class Projectile {
+            constructor(x, y, target, options) {
+                this.x = x;
+                this.y = y;
+                this.target = target;
+                this.targetX = target.x;
+                this.targetY = target.y;
+                this.speed = options.speed || 400;
+                this.damage = options.damage || 10;
+                this.color = options.color || '#fff';
+                this.type = options.type || 'bullet';
+                this.splashRadius = options.splashRadius || 0;
+                this.slowFactor = options.slowFactor || 1;
+                this.slowDuration = options.slowDuration || 0;
+                this.ricochet = options.ricochet || 0;
+                this.ignoresArmor = options.ignoresArmor || 0;
+                this.specialized = !!options.specialized;
+                this.sourceTower = options.sourceTower || null;
+            }
+
+            update(dt) {
+                if (this.target && this.target.hp > 0) {
+                    this.targetX = this.target.x;
+                    this.targetY = this.target.y;
+                }
+
+                const dx = this.targetX - this.x;
+                const dy = this.targetY - this.y;
+                const dist = Math.hypot(dx, dy);
+                const step = this.speed * dt;
+
+                if (dist <= step || dist < 6) {
+                    this.hit();
+                    return true;
+                }
+
+                this.x += (dx / dist) * step;
+                this.y += (dy / dist) * step;
+                return false;
+            }
+
+            hit() {
+                if (this.type === 'shell') {
+                    // Area splash
+                    spawnParticles(this.targetX, this.targetY, '#fb923c', 16);
+                    // Iterate a copy: kills remove enemies from state.enemies mid-loop
+                    for (const enemy of [...state.enemies]) {
+                        const d = Math.hypot(enemy.x - this.targetX, enemy.y - this.targetY);
+                        if (d <= this.splashRadius) {
+                            const falloff = 1 - (d / this.splashRadius) * 0.5;
+                            const killed = enemy.takeDamage(this.damage * falloff, 1.0, this.specialized ? 0.35 : 0.15);
+                            if (this.specialized) {
+                                enemy.moltenDoTTimer = 3.0; // Ground fire DoT
+                            }
+                            if (killed) handleEnemyKill(enemy, this.sourceTower);
+                        }
+                    }
+                } else {
+                    // Single target impact
+                    if (this.target && this.target.hp > 0) {
+                        if (this.type === 'cryo') {
+                            this.target.slowFactor = this.slowFactor;
+                            this.target.slowTimer = this.slowDuration;
+                        }
+                        const killed = this.target.takeDamage(this.damage, 1.0, this.ignoresArmor);
+                        spawnParticles(this.target.x, this.target.y, this.color, 6);
+                        if (killed) handleEnemyKill(this.target, this.sourceTower);
+
+                        // Ricochet mechanic
+                        if (this.ricochet > 0) {
+                            const nextTarget = state.enemies.find(e => e !== this.target && Math.hypot(e.x - this.target.x, e.y - this.target.y) <= 120);
+                            if (nextTarget) {
+                                state.projectiles.push(new Projectile(this.target.x, this.target.y, nextTarget, {
+                                    speed: this.speed,
+                                    damage: this.damage * 0.65,
+                                    color: this.color,
+                                    type: 'bullet',
+                                    ricochet: this.ricochet - 1,
+                                    ignoresArmor: this.ignoresArmor,
+                                    sourceTower: this.sourceTower
+                                }));
+                            }
+                        }
+                    }
+                }
+            }
+
+            draw() {
+                ctx.fillStyle = this.color;
+                ctx.shadowColor = this.color;
+                ctx.shadowBlur = 6;
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.type === 'shell' ? 4 : 2.5, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.shadowBlur = 0;
+            }
+        }
+
+        // --- TESLA CHAIN LIGHTNING LOGIC ---
+        function chainLightning(startX, startY, firstTarget, damage, maxChains, chainRange, specialized, sourceTower) {
+            let curX = startX;
+            let curY = startY;
+            let currentTarget = firstTarget;
+            const hitList = new Set();
+
+            for (let i = 0; i < maxChains; i++) {
+                if (!currentTarget) break;
+                hitList.add(currentTarget);
+
+                // Draw lightning stroke
+                ctx.strokeStyle = '#c084fc';
+                ctx.lineWidth = 2.5;
+                ctx.shadowColor = '#c084fc';
+                ctx.shadowBlur = 10;
+                ctx.beginPath();
+                ctx.moveTo(curX, curY);
+
+                // Midpoint jitter
+                const midX = (curX + currentTarget.x) / 2 + (Math.random() - 0.5) * 20;
+                const midY = (curY + currentTarget.y) / 2 + (Math.random() - 0.5) * 20;
+                ctx.lineTo(midX, midY);
+                ctx.lineTo(currentTarget.x, currentTarget.y);
+                ctx.stroke();
+                ctx.shadowBlur = 0;
+
+                const shieldDmgMult = specialized ? 2.5 : 1.5;
+                const killed = currentTarget.takeDamage(damage * Math.pow(0.85, i), shieldDmgMult, specialized ? 0.25 : 0);
+                if (specialized) currentTarget.stunTimer = 0.25;
+                if (killed) handleEnemyKill(currentTarget, sourceTower);
+
+                curX = currentTarget.x;
+                curY = currentTarget.y;
+
+                // Next chain target
+                currentTarget = state.enemies.find(e => !hitList.has(e) && Math.hypot(e.x - curX, e.y - curY) <= chainRange);
+            }
+        }
+
+        // --- AETHER SHARD CLASS (Drop & Vacuum Mechanic) ---
+        class AetherShard {
+            constructor(x, y, value = 1) {
+                this.x = x;
+                this.y = y;
+                this.value = value;
+                this.life = 18; // Despawn after 18 seconds
+                this.collected = false;
+            }
+
+            update(dt) {
+                this.life -= dt;
+                // Magnet attraction to player drone
+                const magnetRank = getTechRank('d_magnet');
+                const magnetDist = 90 * (1 + magnetRank * 0.45);
+                const dx = state.drone.x - this.x;
+                const dy = state.drone.y - this.y;
+                const d = Math.hypot(dx, dy);
+
+                if (d < magnetDist) {
+                    const pullSpeed = 380;
+                    this.x += (dx / d) * pullSpeed * dt;
+                    this.y += (dy / d) * pullSpeed * dt;
+                }
+
+                if (d < 16) {
+                    state.aether += this.value;
+                    state.shardsHarvested += this.value;
+                    sfx.shard();
+                    spawnFloatingText(this.x, this.y, `+${this.value} AETHER`, '#c084fc');
+                    updateHUD();
+                    return true;
+                }
+
+                return this.life <= 0;
+            }
+
+            draw() {
+                ctx.fillStyle = '#a855f7';
+                ctx.shadowColor = '#c084fc';
+                ctx.shadowBlur = 8;
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, 4, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.shadowBlur = 0;
+            }
+        }
+
+        // --- VISUAL FX: PARTICLES & FLOATING TEXTS ---
+        function spawnParticles(x, y, color, count = 8) {
+            for (let i = 0; i < count; i++) {
+                const angle = Math.random() * Math.PI * 2;
+                const speed = 40 + Math.random() * 120;
+                state.particles.push({
+                    x, y,
+                    vx: Math.cos(angle) * speed,
+                    vy: Math.sin(angle) * speed,
+                    color,
+                    alpha: 1,
+                    life: 0.4 + Math.random() * 0.4
+                });
+            }
+        }
+
+        function spawnFloatingText(x, y, text, color = '#fff') {
+            state.floatingTexts.push({
+                x, y, text, color,
+                alpha: 1,
+                life: 0.9
+            });
+        }
+
+        // --- KILL HANDLER & ECONOMY REWARDS ---
+        function handleEnemyKill(enemy, sourceTower) {
+            // Take the enemy off the field. Bailing out if it is already gone
+            // stops a second hit in the same frame from paying the bounty twice.
+            const index = state.enemies.indexOf(enemy);
+            if (index === -1) return;
+            state.enemies.splice(index, 1);
+
+            const goldTechRank = getTechRank('e_gold');
+            const goldBounty = Math.round(enemy.gold * (1 + goldTechRank * 0.15));
+            state.gold += goldBounty;
+            state.score += enemy.gold * 10;
+
+            if (sourceTower) {
+                sourceTower.kills++;
+            }
+
+            sfx.kill();
+            spawnParticles(enemy.x, enemy.y, enemy.color, 14);
+            spawnFloatingText(enemy.x, enemy.y - 10, `+${goldBounty} G`, '#fbbf24');
+
+            // Drop Aether Shards (Chance adjusted by Aether Enrichment Tech)
+            const aetherTechRank = getTechRank('e_aether');
+            const chance = Math.min(0.95, enemy.aetherChance * (1 + aetherTechRank * 0.20));
+            if (Math.random() < chance) {
+                state.shards.push(new AetherShard(enemy.x, enemy.y, enemy.aetherCount));
+            }
+
+            updateHUD();
+        }
+
+        // --- COMMAND DRONE LOGIC (Active Player Pilot) ---
+        function updateDrone(dt) {
+            const drone = state.drone;
+            const droneSpeedRank = getTechRank('d_speed');
+            const maxSpeed = drone.speed * (1 + droneSpeedRank * 0.25);
+
+            // WASD Keyboard Movement Vector
+            let mx = 0, my = 0;
+            if (state.keysDown['KeyW'] || state.keysDown['ArrowUp']) my -= 1;
+            if (state.keysDown['KeyS'] || state.keysDown['ArrowDown']) my += 1;
+            if (state.keysDown['KeyA'] || state.keysDown['ArrowLeft']) mx -= 1;
+            if (state.keysDown['KeyD'] || state.keysDown['ArrowRight']) mx += 1;
+
+            if (mx !== 0 || my !== 0) {
+                const len = Math.hypot(mx, my);
+                drone.x += (mx / len) * maxSpeed * dt;
+                drone.y += (my / len) * maxSpeed * dt;
+                drone.targetX = drone.x;
+                drone.targetY = drone.y;
+            } else {
+                // Smooth interpolation toward Click/Tap position
+                const dx = drone.targetX - drone.x;
+                const dy = drone.targetY - drone.y;
+                const dist = Math.hypot(dx, dy);
+                if (dist > 5) {
+                    drone.x += (dx / dist) * Math.min(dist, maxSpeed * dt);
+                    drone.y += (dy / dist) * Math.min(dist, maxSpeed * dt);
+                }
+            }
+
+            // Keep within canvas
+            drone.x = Math.max(20, Math.min(canvas.width / window.devicePixelRatio - 20, drone.x));
+            drone.y = Math.max(20, Math.min(canvas.height / window.devicePixelRatio - 20, drone.y));
+
+            // Drone Autoturret Laser
+            drone.fireTimer -= dt;
+            const droneDmgRank = getTechRank('d_dmg');
+            const droneDmg = 9 * (1 + droneDmgRank * 0.35);
+
+            // Find closest enemy within 140px
+            let closest = null;
+            let minDist = 140;
+            for (const e of state.enemies) {
+                const d = Math.hypot(e.x - drone.x, e.y - drone.y);
+                if (d < minDist) {
+                    minDist = d;
+                    closest = e;
+                }
+            }
+
+            if (closest && drone.fireTimer <= 0) {
+                sfx.droneLaser();
+                const killed = closest.takeDamage(droneDmg, 1.0, 0.2);
+                drone.laserTarget = { x: closest.x, y: closest.y };
+                drone.laserTimer = 0.08;
+                drone.fireTimer = 0.28;
+                if (killed) handleEnemyKill(closest, null);
+            }
+
+            if (drone.laserTimer > 0) drone.laserTimer -= dt;
+
+            // Command Resonance Aura (Buffs towers near drone)
+            const auraRank = getTechRank('d_aura');
+            state.droneResonanceAuraActive = auraRank > 0;
+        }
+
+        function drawDrone() {
+            const drone = state.drone;
+            ctx.save();
+            ctx.translate(drone.x, drone.y);
+
+            // Command Resonance Aura
+            if (state.droneResonanceAuraActive) {
+                ctx.strokeStyle = 'rgba(168, 85, 247, 0.25)';
+                ctx.lineWidth = 1.5;
+                ctx.beginPath();
+                ctx.arc(0, 0, 110, 0, Math.PI * 2);
+                ctx.stroke();
+            }
+
+            // Drone Hull
+            ctx.fillStyle = '#06b6d4';
+            ctx.shadowColor = '#00f3ff';
+            ctx.shadowBlur = 12;
+            ctx.beginPath();
+            ctx.arc(0, 0, 9, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Winglets
+            ctx.fillStyle = '#f8fafc';
+            ctx.fillRect(-14, -2, 28, 4);
+            ctx.shadowBlur = 0;
+            ctx.restore();
+
+            // Drone Laser Firing Line
+            if (drone.laserTimer > 0 && drone.laserTarget) {
+                ctx.strokeStyle = '#00f3ff';
+                ctx.lineWidth = 2;
+                ctx.shadowColor = '#00f3ff';
+                ctx.shadowBlur = 8;
+                ctx.beginPath();
+                ctx.moveTo(drone.x, drone.y);
+                ctx.lineTo(drone.laserTarget.x, drone.laserTarget.y);
+                ctx.stroke();
+                ctx.shadowBlur = 0;
+            }
+        }
+
+        // --- GLOBAL TACTICAL ABILITIES (EMP, Overdrive, Nova) ---
+        function triggerAbility(type) {
+            const cdTechRank = getTechRank('e_cd');
+            const cdMult = 1 - cdTechRank * 0.20;
+
+            if (type === 'emp' && state.cooldowns.emp <= 0) {
+                state.cooldowns.emp = state.maxCooldowns.emp * cdMult;
+                sfx.emp();
+                for (const e of state.enemies) {
+                    e.stunTimer = 4.0;
+                    e.shields = 0; // Completely strip shields
+                    spawnParticles(e.x, e.y, '#00f3ff', 8);
+                }
+                spawnFloatingText(canvas.width / 4, canvas.height / 2, 'ORBITAL EMP DISCHARGED!', '#00f3ff');
+            } else if (type === 'overdrive' && state.cooldowns.overdrive <= 0) {
+                state.cooldowns.overdrive = state.maxCooldowns.overdrive * cdMult;
+                state.overdriveActiveTimer = 8.0;
+                sfx.upgrade();
+                spawnFloatingText(canvas.width / 4, canvas.height / 2, 'HYPER OVERDRIVE: +85% FIRE RATE!', '#c084fc');
+            } else if (type === 'nuke' && state.cooldowns.nuke <= 0) {
+                state.cooldowns.nuke = state.maxCooldowns.nuke * cdMult;
+                sfx.nova();
+                for (const e of [...state.enemies]) {
+                    const killed = e.takeDamage(650, 2.0, 0.5);
+                    spawnParticles(e.x, e.y, '#ef4444', 15);
+                    if (killed) handleEnemyKill(e, null);
+                }
+                spawnFloatingText(canvas.width / 4, canvas.height / 2, 'AETHER CORE NOVA DETONATION!', '#ef4444');
+            }
+            updateHUD();
+        }
+
+        // --- TECH LAB SYSTEM ---
+        function getTechRank(id) {
+            const node = TECH_NODES.find(n => n.id === id);
+            return node ? node.rank : 0;
+        }
+
+        function renderTechTree() {
+            const branchTurrets = document.getElementById('tech-branch-turrets');
+            const branchDrone = document.getElementById('tech-branch-drone');
+            const branchTactics = document.getElementById('tech-branch-tactics');
+
+            branchTurrets.innerHTML = '';
+            branchDrone.innerHTML = '';
+            branchTactics.innerHTML = '';
+
+            for (const node of TECH_NODES) {
+                const cost = node.cost + node.rank * node.costInc;
+                const isMax = node.rank >= node.maxRank;
+                const canAfford = state.aether >= cost && !isMax;
+
+                const card = document.createElement('div');
+                card.className = `cyber-panel p-3 rounded-xl border flex flex-col justify-between ${
+                    isMax ? 'border-emerald-500/40 bg-emerald-950/20' : (canAfford ? 'border-purple-500/50 bg-slate-900/90' : 'border-slate-800 bg-slate-950/60 opacity-80')
+                }`;
+
+                card.innerHTML = `
+                    <div>
+                        <div class="flex items-center justify-between mb-1">
+                            <span class="text-xs font-display font-bold text-white">${node.name}</span>
+                            <span class="text-[10px] font-display font-semibold ${isMax ? 'text-emerald-400' : 'text-purple-400'}">${node.rank}/${node.maxRank}</span>
+                        </div>
+                        <p class="text-[11px] text-slate-300 leading-snug">${node.desc}</p>
+                    </div>
+                    <button class="cyber-btn mt-2.5 w-full py-1.5 px-2 rounded-lg font-display text-xs font-bold flex items-center justify-between ${
+                        isMax ? 'bg-slate-800 text-slate-500 cursor-not-allowed' : (canAfford ? 'bg-purple-600 hover:bg-purple-500 text-white shadow-[0_0_12px_rgba(168,85,247,0.4)]' : 'bg-slate-800/80 text-slate-400 cursor-not-allowed')
+                    }" ${!canAfford || isMax ? 'disabled' : ''}>
+                        <span>${isMax ? 'MAX RANK' : 'UPGRADE'}</span>
+                        <span class="${isMax ? 'hidden' : 'text-purple-300'}">${cost} A</span>
+                    </button>
+                `;
+
+                const btn = card.querySelector('button');
+                btn.addEventListener('click', () => {
+                    if (state.aether >= cost && !isMax) {
+                        state.aether -= cost;
+                        node.rank++;
+                        sfx.upgrade();
+                        renderTechTree();
+                        updateHUD();
+                        if (state.selectedTower) showInspector(state.selectedTower);
+                    }
+                });
+
+                if (node.branch === 'turrets') branchTurrets.appendChild(card);
+                else if (node.branch === 'drone') branchDrone.appendChild(card);
+                else if (node.branch === 'tactics') branchTactics.appendChild(card);
+            }
+
+            document.getElementById('modal-aether-count').innerText = state.aether;
+        }
+
+        // --- HUD, LIVE CALIBRATION & ESTIMATED PUSH CALCULATOR ---
+        function calculateCurrentDefenseDPS() {
+            let total = 0;
+            for (const t of state.towers) {
+                total += (t.getDamage() * t.getFireRate());
+            }
+            // Add Command Drone laser DPS
+            const droneDmgRank = getTechRank('d_dmg');
+            total += (9 * (1 + droneDmgRank * 0.35)) / 0.28;
+            return Math.round(total);
+        }
+
+        function updateHUD() {
+            document.getElementById('hud-wave').innerText = `${state.wave} / ${state.maxWave}`;
+            document.getElementById('hud-lives').innerText = state.lives;
+            document.getElementById('hud-gold').innerText = state.gold;
+            document.getElementById('hud-aether').innerText = state.aether;
+            document.getElementById('hud-score').innerText = state.score;
+
+            // Live DPS & Threat Push Calculation
+            const curDPS = calculateCurrentDefenseDPS();
+            const targetDPS = getWaveTargetDPS(state.wave);
+            const ratio = curDPS / Math.max(1, targetDPS);
+            // ~1.0 ratio corresponds to ~65% push
+            const estPush = Math.min(99, Math.max(25, Math.round(65 / ratio)));
+
+            document.getElementById('hud-dps').innerText = curDPS;
+            document.getElementById('hud-push').innerText = `${estPush}%`;
+            document.getElementById('hud-push').className = `font-display font-bold text-xs ${
+                estPush > 80 ? 'text-rose-400' : (estPush > 65 ? 'text-amber-400' : 'text-emerald-400')
+            }`;
+
+            // Cooldown buttons
+            const empBtn = document.getElementById('cd-emp');
+            empBtn.innerText = state.cooldowns.emp > 0 ? `${Math.ceil(state.cooldowns.emp)}s` : 'RDY';
+            const ovrBtn = document.getElementById('cd-overdrive');
+            ovrBtn.innerText = state.cooldowns.overdrive > 0 ? `${Math.ceil(state.cooldowns.overdrive)}s` : (state.overdriveActiveTimer > 0 ? 'ACTIVE' : 'RDY');
+            const nukeBtn = document.getElementById('cd-nuke');
+            nukeBtn.innerText = state.cooldowns.nuke > 0 ? `${Math.ceil(state.cooldowns.nuke)}s` : 'RDY';
+
+            // Next wave intel
+            const intelText = state.wave === 1
+                ? 'Wave 1: Scout Squad (Calibrated ~44% Path Push)'
+                : (state.wave === 5
+                    ? 'Wave 5: Dreadnought Flagship + Escort (Parity Test ~65%)'
+                    : `Wave ${state.wave}: Hostile Incursion (Target DPS: ${Math.round(targetDPS)})`);
+            document.getElementById('intel-desc').innerText = intelText;
+            document.getElementById('start-wave-text').innerText = `DEPLOY WAVE ${state.wave}`;
+
+            // Check if any tech upgrade is affordable
+            const canAffordAnyTech = TECH_NODES.some(n => n.rank < n.maxRank && state.aether >= (n.cost + n.rank * n.costInc));
+            document.getElementById('tech-badge').classList.toggle('hidden', !canAffordAnyTech);
+        }
+
+        // --- HOVER PATH PREVIEW & PATH RECALCULATION ---
+        function updateHoverPreview(gridC, gridR) {
+            if (!state.selectedBuildType) {
+                state.hoverPath = [];
+                state.hoverPathBlocks = false;
+                return;
+            }
+
+            // Cannot place on existing tower or start/end
+            const isOccupied = state.towers.some(t => t.c === gridC && t.r === gridR) ||
+                (gridC === state.startTile.c && gridR === state.startTile.r) ||
+                (gridC === state.endTile.c && gridR === state.endTile.r);
+
+            if (isOccupied) {
+                state.hoverPath = [];
+                state.hoverPathBlocks = true;
+                return;
+            }
+
+            const testPath = findPath({ c: gridC, r: gridR });
+            if (!testPath) {
+                state.hoverPath = [];
+                state.hoverPathBlocks = true; // Blocks route!
+            } else {
+                state.hoverPath = testPath;
+                state.hoverPathBlocks = false;
+            }
+        }
+
+        // --- INSPECTOR PANEL ---
+        function showInspector(tower) {
+            state.selectedTower = tower;
+            const panel = document.getElementById('inspector-panel');
+            panel.classList.remove('hidden');
+
+            document.getElementById('insp-title').innerText = tower.type.name.toUpperCase();
+            document.getElementById('insp-level').innerText = `Level ${tower.level} // ${tower.specialized ? 'OVERCLOCKED' : 'STANDARD'}`;
+            document.getElementById('insp-desc').innerText = tower.type.desc;
+            document.getElementById('insp-dmg').innerText = tower.getDamage();
+            document.getElementById('insp-dmg-next').innerText = `+${Math.round(tower.getDamage() * 0.25)}`;
+            document.getElementById('insp-rate').innerText = `${tower.getFireRate().toFixed(1)}/s`;
+            document.getElementById('insp-rate-next').innerText = `+0.2`;
+            document.getElementById('insp-range').innerText = Math.round(tower.getRange());
+            document.getElementById('insp-range-next').innerText = `+6`;
+            document.getElementById('insp-kills').innerText = tower.kills;
+
+            // Target Priority active button
+            const prioBtns = document.querySelectorAll('.prio-btn');
+            prioBtns.forEach(b => {
+                const active = b.dataset.prio === tower.targetPriority;
+                b.className = `prio-btn py-1 rounded text-[11px] font-semibold ${
+                    active ? 'bg-cyan-500 text-slate-950 font-bold' : 'text-slate-400 hover:text-white'
+                }`;
+            });
+
+            // Level 3 Overclock Module status
+            const specBtn = document.getElementById('btn-spec-tower');
+            const specStatus = document.getElementById('insp-spec-status');
+            document.getElementById('insp-spec-name').innerText = tower.type.specName;
+            document.getElementById('insp-spec-desc').innerText = tower.type.specDesc;
+            document.getElementById('insp-spec-cost').innerText = `${tower.type.specGold}G + ${tower.type.specAether}A`;
+
+            if (tower.specialized) {
+                specStatus.innerText = 'ONLINE';
+                specStatus.className = 'text-[9px] bg-emerald-950 text-emerald-300 px-1.5 py-0.5 rounded border border-emerald-500/40';
+                specBtn.disabled = true;
+                specBtn.innerHTML = `<span>INSTALLED</span><span class="text-emerald-400">ACTIVE</span>`;
+            } else if (tower.level >= 3) {
+                specStatus.innerText = 'READY';
+                specStatus.className = 'text-[9px] bg-purple-950 text-purple-300 px-1.5 py-0.5 rounded border border-purple-500/40';
+                specBtn.disabled = false;
+                specBtn.innerHTML = `<span>OVERCLOCK</span><span class="text-amber-300">${tower.type.specGold}G + ${tower.type.specAether}A</span>`;
+            } else {
+                specStatus.innerText = 'REQ LVL 3';
+                specStatus.className = 'text-[9px] bg-slate-900 text-slate-400 px-1.5 py-0.5 rounded border border-slate-700';
+                specBtn.disabled = true;
+                specBtn.innerHTML = `<span>LOCKED (LVL 3)</span><span class="text-slate-500">${tower.type.specGold}G + ${tower.type.specAether}A</span>`;
+            }
+
+            // Upgrade & Sell Cost
+            document.getElementById('insp-upgrade-cost').innerText = `${tower.getUpgradeCost()} G`;
+            document.getElementById('insp-sell-val').innerText = `+${tower.getSellValue()} G`;
+        }
+
+        function hideInspector() {
+            state.selectedTower = null;
+            document.getElementById('inspector-panel').classList.add('hidden');
+        }
+
+        // --- TACTICAL GAME OVER / VICTORY ---
+        function triggerGameOver(victory) {
+            state.running = false;
+            const modal = document.getElementById('gameover-modal');
+            const title = document.getElementById('gameover-title');
+            const desc = document.getElementById('gameover-desc');
+            const icon = document.getElementById('gameover-icon');
+
+            modal.classList.remove('hidden');
+            document.getElementById('gameover-wave').innerText = state.wave;
+            document.getElementById('gameover-score').innerText = state.score;
+            document.getElementById('gameover-shards').innerText = state.shardsHarvested;
+
+            if (victory) {
+                icon.className = 'w-14 h-14 rounded-2xl flex items-center justify-center bg-emerald-500/20 text-emerald-400 border border-emerald-400/50';
+                icon.innerHTML = `<svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>`;
+                title.innerText = 'SECTOR SECURED';
+                desc.innerText = 'All 20 hostile waves successfully eradicated.';
+            } else {
+                icon.className = 'w-14 h-14 rounded-2xl flex items-center justify-center bg-rose-500/20 text-rose-400 border border-rose-500/50';
+                icon.innerHTML = `<svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>`;
+                title.innerText = 'DEFENSE BREACHED';
+                desc.innerText = 'Aether Core breached by hostile armada.';
+            }
+        }
+
+        // --- EVENT LISTENERS & USER INPUT ---
+        function setupEventListeners() {
+            window.addEventListener('resize', () => {
+                initGridSize();
+            });
+
+            // Hotkeys
+            window.addEventListener('keydown', (e) => {
+                sfx.init();
+                state.keysDown[e.code] = true;
+
+                if (e.code === 'KeyQ') triggerAbility('emp');
+                if (e.code === 'KeyE') triggerAbility('overdrive');
+                if (e.code === 'KeyR') triggerAbility('nuke');
+                if (e.code === 'Escape') {
+                    state.selectedBuildType = null;
+                    hideInspector();
+                    document.querySelectorAll('.tower-select-btn').forEach(b => b.classList.remove('neon-border-cyan'));
+                    document.getElementById('btn-cancel-build').classList.add('hidden');
+                }
+                if (e.code === 'Digit1') selectBuildTower('pulse');
+                if (e.code === 'Digit2') selectBuildTower('cryo');
+                if (e.code === 'Digit3') selectBuildTower('artillery');
+                if (e.code === 'Digit4') selectBuildTower('tesla');
+                if (e.code === 'Digit5') selectBuildTower('prism');
+            });
+
+            window.addEventListener('keyup', (e) => {
+                state.keysDown[e.code] = false;
+            });
+
+            // Canvas Pointer Move (Live hover recalculation)
+            canvas.addEventListener('mousemove', (e) => {
+                const rect = canvas.getBoundingClientRect();
+                state.mouseWorld.x = e.clientX - rect.left;
+                state.mouseWorld.y = e.clientY - rect.top;
+
+                const grid = worldToGrid(state.mouseWorld.x, state.mouseWorld.y);
+                state.mouseGrid = grid;
+                updateHoverPreview(grid.c, grid.r);
+            });
+
+            // Canvas Click / Tap (Build tower, select tower, or pilot drone)
+            canvas.addEventListener('click', (e) => {
+                sfx.init();
+                const rect = canvas.getBoundingClientRect();
+                const wx = e.clientX - rect.left;
+                const wy = e.clientY - rect.top;
+                const grid = worldToGrid(wx, wy);
+
+                // If building a tower
+                if (state.selectedBuildType) {
+                    const typeDef = TOWER_TYPES[state.selectedBuildType];
+                    const discountRank = getTechRank('e_discount');
+                    const cost = Math.round(typeDef.cost * (1 - discountRank * 0.10));
+
+                    if (state.gold < cost) {
+                        spawnFloatingText(wx, wy, 'INSUFFICIENT GOLD', '#f43f5e');
+                        return;
+                    }
+
+                    if (state.hoverPathBlocks) {
+                        spawnFloatingText(wx, wy, 'CANNOT BLOCK ROUTE!', '#f43f5e');
+                        sfx.alarm();
+                        return;
+                    }
+
+                    // Place Tower!
+                    state.gold -= cost;
+                    const newTower = new Tower(grid.c, grid.r, state.selectedBuildType);
+                    state.towers.push(newTower);
+                    sfx.build();
+                    spawnParticles(newTower.x, newTower.y, newTower.type.color, 12);
+                    state.currentPath = findPath(); // Commit new maze path
+                    updateHUD();
+
+                    // Keep build tool active or close if holding shift
+                    if (!e.shiftKey) {
+                        state.selectedBuildType = null;
+                        document.querySelectorAll('.tower-select-btn').forEach(b => b.classList.remove('neon-border-cyan'));
+                        document.getElementById('btn-cancel-build').classList.add('hidden');
+                    }
+                    showInspector(newTower);
+                    return;
+                }
+
+                // Check if clicked an existing tower to inspect
+                const clickedTower = state.towers.find(t => t.c === grid.c && t.r === grid.r);
+                if (clickedTower) {
+                    showInspector(clickedTower);
+                    return;
+                }
+
+                // Otherwise set drone fly target
+                state.drone.targetX = wx;
+                state.drone.targetY = wy;
+                hideInspector();
+            });
+
+            // Build selection buttons
+            document.querySelectorAll('.tower-select-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    sfx.init();
+                    selectBuildTower(btn.dataset.tower);
+                });
+            });
+
+            document.getElementById('btn-cancel-build').addEventListener('click', () => {
+                state.selectedBuildType = null;
+                document.querySelectorAll('.tower-select-btn').forEach(b => b.classList.remove('neon-border-cyan'));
+                document.getElementById('btn-cancel-build').classList.add('hidden');
+            });
+
+            // Top HUD Controls
+            document.getElementById('btn-start-wave').addEventListener('click', () => {
+                sfx.init();
+                startNextWave();
+            });
+
+            document.getElementById('btn-speed').addEventListener('click', () => {
+                state.speed = state.speed === 1 ? 2 : 1;
+                document.getElementById('btn-speed').innerText = `${state.speed}x`;
+            });
+
+            document.getElementById('btn-mute').addEventListener('click', () => {
+                sfx.muted = !sfx.muted;
+                document.getElementById('icon-sound-on').classList.toggle('hidden', sfx.muted);
+                document.getElementById('icon-sound-off').classList.toggle('hidden', !sfx.muted);
+            });
+
+            document.getElementById('btn-open-tech').addEventListener('click', () => {
+                sfx.init();
+                renderTechTree();
+                document.getElementById('tech-modal').classList.remove('hidden');
+            });
+
+            document.getElementById('btn-close-tech').addEventListener('click', () => {
+                document.getElementById('tech-modal').classList.add('hidden');
+            });
+
+            document.getElementById('btn-help').addEventListener('click', () => {
+                document.getElementById('help-modal').classList.remove('hidden');
+            });
+
+            document.getElementById('btn-close-help').addEventListener('click', () => {
+                document.getElementById('help-modal').classList.add('hidden');
+            });
+
+            document.getElementById('btn-help-ok').addEventListener('click', () => {
+                document.getElementById('help-modal').classList.add('hidden');
+            });
+
+            document.getElementById('btn-close-inspector').addEventListener('click', hideInspector);
+
+            // Inspector Tower Actions
+            document.getElementById('btn-upgrade-tower').addEventListener('click', () => {
+                if (!state.selectedTower) return;
+                const cost = state.selectedTower.getUpgradeCost();
+                if (state.gold >= cost) {
+                    state.gold -= cost;
+                    state.selectedTower.level++;
+                    sfx.upgrade();
+                    spawnParticles(state.selectedTower.x, state.selectedTower.y, '#10b981', 12);
+                    showInspector(state.selectedTower);
+                    updateHUD();
+                } else {
+                    spawnFloatingText(state.selectedTower.x, state.selectedTower.y, 'NOT ENOUGH GOLD', '#f43f5e');
+                }
+            });
+
+            document.getElementById('btn-sell-tower').addEventListener('click', () => {
+                if (!state.selectedTower) return;
+                const refund = state.selectedTower.getSellValue();
+                state.gold += refund;
+                state.towers = state.towers.filter(t => t !== state.selectedTower);
+                sfx.build();
+                state.currentPath = findPath();
+                hideInspector();
+                updateHUD();
+            });
+
+            document.getElementById('btn-spec-tower').addEventListener('click', () => {
+                if (!state.selectedTower || state.selectedTower.level < 3 || state.selectedTower.specialized) return;
+                const goldReq = state.selectedTower.type.specGold;
+                const aetherReq = state.selectedTower.type.specAether;
+
+                if (state.gold >= goldReq && state.aether >= aetherReq) {
+                    state.gold -= goldReq;
+                    state.aether -= aetherReq;
+                    state.selectedTower.specialized = true;
+                    sfx.upgrade();
+                    spawnParticles(state.selectedTower.x, state.selectedTower.y, '#c084fc', 20);
+                    showInspector(state.selectedTower);
+                    updateHUD();
+                } else {
+                    spawnFloatingText(state.selectedTower.x, state.selectedTower.y, 'INSUFFICIENT RESOURCES', '#f43f5e');
+                }
+            });
+
+            // Target Priority buttons
+            document.querySelectorAll('.prio-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    if (state.selectedTower) {
+                        state.selectedTower.targetPriority = btn.dataset.prio;
+                        showInspector(state.selectedTower);
+                    }
+                });
+            });
+
+            // Tactical Abilities
+            document.getElementById('ability-emp').addEventListener('click', () => triggerAbility('emp'));
+            document.getElementById('ability-overdrive').addEventListener('click', () => triggerAbility('overdrive'));
+            document.getElementById('ability-nuke').addEventListener('click', () => triggerAbility('nuke'));
+
+            // Restart Game
+            document.getElementById('btn-restart').addEventListener('click', () => {
+                location.reload();
+            });
+        }
+
+        function selectBuildTower(typeKey) {
+            state.selectedBuildType = typeKey;
+            document.querySelectorAll('.tower-select-btn').forEach(b => {
+                b.classList.toggle('neon-border-cyan', b.dataset.tower === typeKey);
+            });
+            document.getElementById('btn-cancel-build').classList.remove('hidden');
+            hideInspector();
+        }
+
+        function startNextWave() {
+            if (state.waveInProgress) return;
+            state.waveInProgress = true;
+            document.getElementById('wave-callout').classList.add('hidden');
+            document.getElementById('wave-status-badge').classList.remove('hidden');
+            document.getElementById('wave-status-badge').classList.add('flex');
+
+            state.spawnQueue = createWave(state.wave);
+            state.spawnTimer = 0.5;
+        }
+
+        // --- MAIN RENDER & GAME LOOP ---
+        let lastTimestamp = performance.now();
+
+        function gameLoop(now) {
+            const rawDt = (now - lastTimestamp) / 1000;
+            lastTimestamp = now;
+            const dt = Math.min(0.1, rawDt) * state.speed;
+
+            if (state.running) {
+                update(dt);
+            }
+            render();
+            requestAnimationFrame(gameLoop);
+        }
+
+        function update(dt) {
+            // Update Cooldowns
+            if (state.cooldowns.emp > 0) state.cooldowns.emp -= dt;
+            if (state.cooldowns.overdrive > 0) state.cooldowns.overdrive -= dt;
+            if (state.cooldowns.nuke > 0) state.cooldowns.nuke -= dt;
+            if (state.overdriveActiveTimer > 0) state.overdriveActiveTimer -= dt;
+
+            // Wave spawning
+            if (state.waveInProgress && state.spawnQueue.length > 0) {
+                state.spawnTimer -= dt;
+                if (state.spawnTimer <= 0) {
+                    const nextSpawn = state.spawnQueue.shift();
+                    state.enemies.push(new Enemy(nextSpawn.typeKey, nextSpawn.hpMult));
+                    state.spawnTimer = nextSpawn.delay;
+                }
+            }
+
+            // Check wave completion
+            if (state.waveInProgress && state.spawnQueue.length === 0 && state.enemies.length === 0) {
+                state.waveInProgress = false;
+                document.getElementById('wave-status-badge').classList.add('hidden');
+                document.getElementById('wave-status-badge').classList.remove('flex');
+
+                // Wave completion bonus
+                const bonusGold = 45 + state.wave * 12;
+                state.gold += bonusGold;
+                spawnFloatingText(canvas.width / 4, canvas.height / 3, `WAVE COMPLETE: +${bonusGold} G`, '#10b981');
+                sfx.upgrade();
+
+                if (state.wave >= state.maxWave) {
+                    triggerGameOver(true);
+                    return;
+                }
+
+                state.wave++;
+                document.getElementById('wave-callout').classList.remove('hidden');
+                updateHUD();
+            }
+
+            // Update Drone
+            updateDrone(dt);
+
+            // Update Towers
+            for (const tower of state.towers) {
+                tower.update(dt);
+            }
+
+            // Update Enemies
+            for (let i = state.enemies.length - 1; i >= 0; i--) {
+                const enemy = state.enemies[i];
+                const remove = enemy.update(dt);
+                if (remove) {
+                    state.enemies.splice(i, 1);
+                }
+            }
+
+            // Update Projectiles
+            for (let i = state.projectiles.length - 1; i >= 0; i--) {
+                if (state.projectiles[i].update(dt)) {
+                    state.projectiles.splice(i, 1);
+                }
+            }
+
+            // Update Shards
+            for (let i = state.shards.length - 1; i >= 0; i--) {
+                if (state.shards[i].update(dt)) {
+                    state.shards.splice(i, 1);
+                }
+            }
+
+            // Update Particles
+            for (let i = state.particles.length - 1; i >= 0; i--) {
+                const p = state.particles[i];
+                p.x += p.vx * dt;
+                p.y += p.vy * dt;
+                p.alpha -= dt / p.life;
+                if (p.alpha <= 0) state.particles.splice(i, 1);
+            }
+
+            // Update Floating Texts
+            for (let i = state.floatingTexts.length - 1; i >= 0; i--) {
+                const ft = state.floatingTexts[i];
+                ft.y -= 25 * dt;
+                ft.alpha -= dt / ft.life;
+                if (ft.alpha <= 0) state.floatingTexts.splice(i, 1);
+            }
+        }
+
+        function render() {
+            const width = canvas.width / window.devicePixelRatio;
+            const height = canvas.height / window.devicePixelRatio;
+            ctx.clearRect(0, 0, width, height);
+
+            // Draw Background Grid
+            ctx.strokeStyle = 'rgba(30, 41, 59, 0.4)';
+            ctx.lineWidth = 1;
+            for (let c = 0; c <= state.gridCols; c++) {
+                const x = state.gridOffset.x + c * state.cellSize;
+                ctx.beginPath();
+                ctx.moveTo(x, state.gridOffset.y);
+                ctx.lineTo(x, state.gridOffset.y + state.gridRows * state.cellSize);
+                ctx.stroke();
+            }
+            for (let r = 0; r <= state.gridRows; r++) {
+                const y = state.gridOffset.y + r * state.cellSize;
+                ctx.beginPath();
+                ctx.moveTo(state.gridOffset.x, y);
+                ctx.lineTo(state.gridOffset.x + state.gridCols * state.cellSize, y);
+                ctx.stroke();
+            }
+
+            // Draw Current Active Path (Cyan line)
+            if (state.currentPath && state.currentPath.length > 1) {
+                ctx.strokeStyle = 'rgba(0, 243, 255, 0.28)';
+                ctx.lineWidth = 4;
+                ctx.beginPath();
+                for (let i = 0; i < state.currentPath.length; i++) {
+                    const pos = gridToWorld(state.currentPath[i].c, state.currentPath[i].r);
+                    if (i === 0) ctx.moveTo(pos.x, pos.y);
+                    else ctx.lineTo(pos.x, pos.y);
+                }
+                ctx.stroke();
+            }
+
+            // Draw Recalculated Hover Path (Glowing Amber line when placing a turret)
+            if (state.selectedBuildType && state.hoverPath && state.hoverPath.length > 1 && !state.hoverPathBlocks) {
+                ctx.strokeStyle = 'rgba(251, 191, 36, 0.85)';
+                ctx.lineWidth = 3.5;
+                ctx.setLineDash([6, 4]);
+                ctx.beginPath();
+                for (let i = 0; i < state.hoverPath.length; i++) {
+                    const pos = gridToWorld(state.hoverPath[i].c, state.hoverPath[i].r);
+                    if (i === 0) ctx.moveTo(pos.x, pos.y);
+                    else ctx.lineTo(pos.x, pos.y);
+                }
+                ctx.stroke();
+                ctx.setLineDash([]);
+            }
+
+            // Draw Start (Portal) & Exit (Aether Core)
+            const startP = gridToWorld(state.startTile.c, state.startTile.r);
+            ctx.fillStyle = '#f43f5e';
+            ctx.beginPath();
+            ctx.arc(startP.x, startP.y, state.cellSize * 0.42, 0, Math.PI * 2);
+            ctx.fill();
+
+            const endP = gridToWorld(state.endTile.c, state.endTile.r);
+            ctx.fillStyle = '#00f3ff';
+            ctx.beginPath();
+            ctx.arc(endP.x, endP.y, state.cellSize * 0.42, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Draw Towers
+            for (const t of state.towers) {
+                t.draw();
+            }
+
+            // Draw Shards
+            for (const s of state.shards) {
+                s.draw();
+            }
+
+            // Draw Enemies
+            for (const e of state.enemies) {
+                e.draw();
+            }
+
+            // Draw Projectiles
+            for (const p of state.projectiles) {
+                p.draw();
+            }
+
+            // Draw Command Drone
+            drawDrone();
+
+            // Draw Particles
+            for (const p of state.particles) {
+                ctx.fillStyle = p.color;
+                ctx.globalAlpha = Math.max(0, p.alpha);
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, 2, 0, Math.PI * 2);
+                ctx.fill();
+            }
+            ctx.globalAlpha = 1;
+
+            // Draw Floating Texts
+            for (const ft of state.floatingTexts) {
+                ctx.font = 'bold 11px Orbitron, sans-serif';
+                ctx.fillStyle = ft.color;
+                ctx.globalAlpha = Math.max(0, ft.alpha);
+                ctx.textAlign = 'center';
+                ctx.fillText(ft.text, ft.x, ft.y);
+            }
+            ctx.globalAlpha = 1;
+
+            // Selected Tower Range Circle
+            if (state.selectedTower) {
+                ctx.strokeStyle = state.selectedTower.type.color;
+                ctx.lineWidth = 1.5;
+                ctx.setLineDash([4, 4]);
+                ctx.beginPath();
+                ctx.arc(state.selectedTower.x, state.selectedTower.y, state.selectedTower.getRange(), 0, Math.PI * 2);
+                ctx.stroke();
+                ctx.setLineDash([]);
+            }
+
+            // Hover Placement Reticle
+            if (state.selectedBuildType && state.mouseGrid.c >= 0 && state.mouseGrid.c < state.gridCols && state.mouseGrid.r >= 0 && state.mouseGrid.r < state.gridRows) {
+                const hPos = gridToWorld(state.mouseGrid.c, state.mouseGrid.r);
+                const bType = TOWER_TYPES[state.selectedBuildType];
+
+                ctx.strokeStyle = state.hoverPathBlocks ? '#ef4444' : '#10b981';
+                ctx.fillStyle = state.hoverPathBlocks ? 'rgba(239, 68, 68, 0.25)' : 'rgba(16, 185, 129, 0.25)';
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.rect(hPos.x - state.cellSize / 2, hPos.y - state.cellSize / 2, state.cellSize, state.cellSize);
+                ctx.fill();
+                ctx.stroke();
+
+                // Range outline preview
+                ctx.strokeStyle = bType.color;
+                ctx.lineWidth = 1;
+                ctx.beginPath();
+                ctx.arc(hPos.x, hPos.y, bType.range, 0, Math.PI * 2);
+                ctx.stroke();
+
+                // Path step delta tag
+                ctx.font = 'bold 10px Orbitron, sans-serif';
+                ctx.textAlign = 'center';
+                if (state.hoverPathBlocks) {
+                    ctx.fillStyle = '#ef4444';
+                    ctx.fillText('PATH BLOCKED', hPos.x, hPos.y - state.cellSize * 0.6);
+                } else if (state.hoverPath) {
+                    const delta = state.hoverPath.length - state.currentPath.length;
+                    ctx.fillStyle = '#fbbf24';
+                    ctx.fillText(`PATH: ${state.hoverPath.length} (${delta >= 0 ? '+' : ''}${delta})`, hPos.x, hPos.y - state.cellSize * 0.6);
+                }
+            }
+        }
+
+        // --- INITIALIZATION ---
+        window.addEventListener('load', () => {
+            initGridSize();
+            setupEventListeners();
+            updateHUD();
+            requestAnimationFrame(gameLoop);
+        });
+    </script>
+</body>
+</html>

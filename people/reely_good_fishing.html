@@ -1,0 +1,3655 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>Reely Good Fishing</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@600;700;800&display=swap" rel="stylesheet">
+
+  <style>
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: #0d2b45;
+      font-family: 'Nunito', sans-serif;
+      color: #f8fafc;
+      touch-action: none;
+    }
+
+    h1, h2, h3, .font-display {
+      font-family: 'Fredoka', sans-serif;
+    }
+
+    /* Full-bleed 100vw x 100dvh Game Canvas */
+    #gameCanvas {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100dvh;
+      display: block;
+      touch-action: none;
+    }
+
+    /* Minimal translucent glass HUD pills */
+    .hud-pill {
+      background: rgba(15, 29, 46, 0.72);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      border: 1.5px solid rgba(255, 255, 255, 0.22);
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.32);
+    }
+
+    /* Tactile translucent mobile controls */
+    .touch-btn {
+      background: rgba(15, 29, 46, 0.54);
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
+      border: 2px solid rgba(255, 255, 255, 0.34);
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.36), inset 0 1px 0 rgba(255, 255, 255, 0.28);
+      transition: transform 0.08s ease, background-color 0.1s ease, box-shadow 0.1s ease;
+      touch-action: none;
+    }
+    .touch-btn:active,
+    .touch-btn.pressed {
+      transform: scale(0.92) translateY(2px);
+      background: rgba(251, 191, 36, 0.44);
+      border-color: rgba(253, 224, 71, 0.88);
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.4);
+    }
+
+    .action-btn {
+      transition: transform 0.08s ease, filter 0.12s ease, box-shadow 0.12s ease;
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.42), inset 0 2px 0 rgba(255, 255, 255, 0.35);
+      touch-action: none;
+    }
+    .action-btn:active,
+    .action-btn.pressed {
+      transform: scale(0.93) translateY(2px);
+      filter: brightness(1.08);
+    }
+
+    @keyframes pulseUrgent {
+      0%, 100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(244, 63, 94, 0.78); }
+      50% { transform: scale(1.06); box-shadow: 0 0 0 14px rgba(244, 63, 94, 0); }
+    }
+    .animate-urgent {
+      animation: pulseUrgent 0.58s ease-in-out infinite;
+    }
+
+    /* Cozy wood-trimmed modal sheets */
+    .wood-modal {
+      background: linear-gradient(180deg, #273c54 0%, #17273a 100%);
+      border: 2.5px solid #9a633c;
+      box-shadow: 0 18px 50px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+    }
+
+    /* Mythic Ender-Dragon-style Victory Modal */
+    .mythic-victory-card {
+      background: radial-gradient(circle at 50% 18%, rgba(126, 34, 206, 0.92) 0%, rgba(30, 14, 58, 0.97) 58%, rgba(12, 7, 26, 0.99) 100%);
+      border: 2.5px solid #c084fc;
+      box-shadow: 0 0 55px rgba(168, 85, 247, 0.72), 0 0 110px rgba(241, 196, 15, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.3);
+      animation: victoryPop 0.55s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    @keyframes victoryPop {
+      0% { opacity: 0; transform: scale(0.82) translateY(20px); }
+      100% { opacity: 1; transform: scale(1) translateY(0); }
+    }
+
+    @keyframes mythicShimmer {
+      0%, 100% { filter: drop-shadow(0 0 8px rgba(192, 132, 252, 0.85)); }
+      50% { filter: drop-shadow(0 0 18px rgba(250, 204, 21, 0.95)); }
+    }
+    .mythic-glow {
+      animation: mythicShimmer 2.2s ease-in-out infinite;
+    }
+
+    .btn-ui {
+      transition: transform 0.08s ease, filter 0.12s ease;
+      box-shadow: 0 3px 0 rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.3);
+      cursor: pointer;
+    }
+    .btn-ui:hover:not(:disabled) {
+      filter: brightness(1.08);
+    }
+    .btn-ui:active:not(:disabled) {
+      transform: translateY(2px);
+      box-shadow: 0 1px 0 rgba(0, 0, 0, 0.35);
+    }
+    .btn-ui:disabled {
+      opacity: 0.45;
+      filter: grayscale(0.45);
+      cursor: not-allowed;
+    }
+
+    button {
+      cursor: pointer;
+    }
+
+    .hud-pill-btn {
+      cursor: pointer;
+      transition: transform 0.1s ease, background-color 0.15s ease, border-color 0.15s ease;
+    }
+    .hud-pill-btn:hover {
+      background: rgba(30, 52, 78, 0.88);
+      border-color: rgba(255, 255, 255, 0.42);
+    }
+
+    /* PC Bottom Keybind Pill Bar */
+    .pc-keybind-bar {
+      background: rgba(11, 23, 38, 0.72);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      border: 1.5px solid rgba(255, 255, 255, 0.2);
+      box-shadow: 0 6px 24px rgba(0, 0, 0, 0.38);
+    }
+    .kbd-chip {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 1px 6px;
+      min-width: 20px;
+      border-radius: 6px;
+      background: rgba(255, 255, 255, 0.14);
+      border: 1px solid rgba(255, 255, 255, 0.3);
+      border-bottom-width: 2px;
+      font-family: 'Fredoka', sans-serif;
+      font-size: 11px;
+      font-weight: 700;
+      color: #fef08a;
+      line-height: 1.3;
+    }
+
+    /* Upgrade Tree Node transitions */
+    .tree-node {
+      transition: transform 0.14s ease, box-shadow 0.18s ease, filter 0.14s ease;
+      cursor: pointer;
+    }
+    .tree-node:hover {
+      filter: brightness(1.1);
+      transform: translate(-50%, -50%) scale(1.04);
+    }
+    .tree-node.selected {
+      box-shadow: 0 0 0 3px #facc15, 0 0 18px rgba(250, 204, 21, 0.65);
+      transform: translate(-50%, -50%) scale(1.07);
+    }
+
+    /* Floating toast animation */
+    @keyframes toastRise {
+      0% { opacity: 0; transform: translate(-50%, 10px) scale(0.94); }
+      14% { opacity: 1; transform: translate(-50%, 0) scale(1); }
+      84% { opacity: 1; transform: translate(-50%, -4px) scale(1); }
+      100% { opacity: 0; transform: translate(-50%, -14px) scale(0.95); }
+    }
+    .toast-item {
+      animation: toastRise 2.25s ease forwards;
+    }
+
+    /* Scrollable modal areas */
+    .modal-scroll {
+      touch-action: pan-y pan-x;
+      -webkit-overflow-scrolling: touch;
+    }
+    .modal-scroll::-webkit-scrollbar { width: 6px; height: 6px; }
+    .modal-scroll::-webkit-scrollbar-track { background: rgba(15, 23, 42, 0.3); }
+    .modal-scroll::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.38); border-radius: 999px; }
+  </style>
+</head>
+<body>
+
+  <!-- FULL-BLEED 100vw x 100dvh GAME CANVAS -->
+  <canvas id="gameCanvas"></canvas>
+
+  <!-- MINIMAL FLOATING IN-WORLD HUD -->
+  <!-- Top-Left: Gold Coins + Tap-to-Cycle Bait Pill + Equipped Rod Badge -->
+  <div class="fixed top-3 left-3 z-20 flex flex-wrap items-center gap-1.5 sm:gap-2 pointer-events-auto max-w-[70vw]" style="padding-top: env(safe-area-inset-top);">
+    <div class="hud-pill rounded-full px-3 py-1.5 flex items-center gap-1.5">
+      <span class="text-sm sm:text-base leading-none">🪙</span>
+      <span id="hudMoney" class="font-display font-bold text-amber-300 text-sm sm:text-base leading-none">$20</span>
+    </div>
+
+    <button id="btnCycleBait" title="Switch bait (Q or 1-5)" class="hud-pill hud-pill-btn rounded-full px-2.5 sm:px-3 py-1.5 flex items-center gap-1.5 active:scale-95 transition-transform">
+      <span id="hudBaitIcon" class="text-sm sm:text-base leading-none">🪱</span>
+      <span id="hudBaitName" class="text-xs font-extrabold text-slate-100 hidden md:inline leading-none">Earthworm</span>
+      <span id="hudBaitCount" class="font-display font-bold text-emerald-300 text-xs sm:text-sm leading-none">x8</span>
+      <span class="text-[10px] text-slate-300/80 leading-none">⇄</span>
+    </button>
+
+    <button id="btnHudRod" title="Equipped Rod (Click to view Rods in Shop)" class="hud-pill hud-pill-btn rounded-full px-2.5 sm:px-3 py-1.5 flex items-center gap-1.5 active:scale-95 transition-transform">
+      <span id="hudRodIcon" class="text-sm sm:text-base leading-none">🎋</span>
+      <span id="hudRodName" class="text-xs font-extrabold text-sky-100 hidden sm:inline leading-none">Bamboo</span>
+      <span id="hudRodTier" class="px-1.5 py-0.5 rounded-full bg-sky-500/30 border border-sky-300/40 text-[10px] font-extrabold text-sky-200 leading-none">T1</span>
+    </button>
+  </div>
+
+  <!-- Top-Right: Input Mode Toggle + Fish Log + Sound Toggle -->
+  <div class="fixed top-3 right-3 z-20 flex items-center gap-1.5 sm:gap-2 pointer-events-auto" style="padding-top: env(safe-area-inset-top);">
+    <button id="btnToggleInputMode" title="Switch between PC Keyboard/Mouse and Mobile Touch controls" class="hud-pill hud-pill-btn h-10 rounded-full px-3 flex items-center gap-1.5 text-xs font-display font-bold text-slate-100 active:scale-95">
+      <span id="hudModeIcon">⌨️</span>
+      <span id="hudModeText" class="hidden sm:inline">PC</span>
+    </button>
+    <button id="btnOpenLog" title="Fish Log" class="hud-pill hud-pill-btn w-10 h-10 rounded-full flex items-center justify-center text-lg active:scale-90 transition-transform relative">
+      <span>📖</span>
+      <span id="hudSpeciesBadge" class="absolute -bottom-1 -right-1 px-1.5 py-0.5 rounded-full bg-sky-500 text-[9px] font-extrabold text-white border border-slate-900 leading-none">0/18</span>
+    </button>
+    <button id="btnToggleMute" title="Toggle Sound" class="hud-pill hud-pill-btn w-10 h-10 rounded-full flex items-center justify-center text-lg active:scale-90 transition-transform">
+      🔊
+    </button>
+  </div>
+
+  <!-- Floating Toast Container -->
+  <div id="toastLayer" class="fixed top-16 left-1/2 z-30 pointer-events-none w-max max-w-[90vw]"></div>
+
+  <!-- MOBILE-FIRST FLOATING TOUCH CONTROLS (Hidden automatically in PC Mode) -->
+  <div id="mobileTouchControls" class="fixed inset-x-0 bottom-0 z-20 pointer-events-none flex items-end justify-between px-4 pb-5 sm:px-7 sm:pb-6" style="padding-bottom: max(1.25rem, env(safe-area-inset-bottom));">
+    <!-- Bottom-Left: Tactile Left / Right Hold Buttons (Walk + Steer Balance Meter) -->
+    <div class="flex items-center gap-3 pointer-events-auto">
+      <button id="btnTouchLeft" aria-label="Move or Pull Left" class="touch-btn w-16 h-16 sm:w-20 sm:h-20 rounded-full flex items-center justify-center text-2xl sm:text-3xl text-white">
+        ◀
+      </button>
+      <button id="btnTouchRight" aria-label="Move or Pull Right" class="touch-btn w-16 h-16 sm:w-20 sm:h-20 rounded-full flex items-center justify-center text-2xl sm:text-3xl text-white">
+        ▶
+      </button>
+    </div>
+
+    <!-- Bottom-Right: Dedicated Jump Button + Context Primary Action Button -->
+    <div class="flex items-end gap-3 pointer-events-auto">
+      <button id="btnTouchJumpAlt" aria-label="Jump" class="hidden touch-btn w-12 h-12 sm:w-14 sm:h-14 rounded-full flex items-center justify-center text-lg sm:text-xl text-white">
+        ▲
+      </button>
+      <button id="btnTouchAction" aria-label="Action" class="action-btn w-20 h-20 sm:w-24 sm:h-24 rounded-full bg-gradient-to-b from-sky-400 to-blue-600 border-2 border-white/65 text-white font-display font-bold flex flex-col items-center justify-center leading-tight">
+        <span id="actionBtnIcon" class="text-2xl sm:text-3xl leading-none">▲</span>
+        <span id="actionBtnText" class="text-[11px] sm:text-xs tracking-wide uppercase mt-0.5">JUMP</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- SLEEK PC KEYBIND PILL BAR (Shown automatically in PC Mode) -->
+  <div id="pcKeybindBar" class="hidden fixed bottom-4 left-1/2 -translate-x-1/2 z-20 pointer-events-none max-w-[94vw]">
+    <div id="pcKeybindContent" class="pc-keybind-bar rounded-full px-4 py-2 flex flex-wrap items-center justify-center gap-x-3.5 gap-y-1 text-xs font-bold text-slate-200">
+      <!-- Populated dynamically based on current phase -->
+    </div>
+  </div>
+
+  <!-- IN-WORLD FLOATING CATCH / ESCAPE CARD OVERLAY -->
+  <div id="catchCardOverlay" class="hidden fixed inset-0 z-30 flex items-center justify-center p-4 bg-slate-950/50 backdrop-blur-[2px]">
+    <div id="catchCardBody" class="wood-modal rounded-3xl w-full max-w-xs p-5 text-center">
+      <!-- Populated dynamically -->
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- GRAND MYTHIC VICTORY OVERLAY ("ENDER DRAGON" CELEBRATION) -->
+  <!-- ========================================================= -->
+  <div id="mythicVictoryOverlay" class="hidden fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-slate-950/82 backdrop-blur-md overflow-y-auto">
+    <div id="mythicVictoryCard" class="mythic-victory-card rounded-3xl w-full max-w-md p-5 sm:p-6 text-center relative overflow-hidden">
+      <!-- Populated dynamically on first Mythic catch -->
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- TACKLE SHOP: BAITS, RODS & INTERACTIVE UPGRADE TREE       -->
+  <!-- ========================================================= -->
+  <div id="shopModal" class="hidden fixed inset-0 z-40 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-2 sm:p-4">
+    <div class="wood-modal rounded-3xl w-full max-w-3xl max-h-[90dvh] flex flex-col overflow-hidden">
+      <!-- Header -->
+      <div class="px-4 py-3 sm:px-5 bg-slate-900/75 border-b border-amber-700/50 flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2.5">
+          <span class="text-2xl">🛖</span>
+          <div>
+            <h2 class="font-display font-bold text-lg sm:text-xl text-amber-200 leading-tight">Shoreline Tackle Shop</h2>
+            <p class="text-[11px] text-slate-300">Baits, Rods & Permanent Upgrades</p>
+          </div>
+        </div>
+        <div class="flex items-center gap-2">
+          <div class="bg-slate-950/80 border border-amber-400/40 rounded-full px-3 py-1 flex items-center gap-1">
+            <span>🪙</span>
+            <span id="shopMoney" class="font-display font-bold text-amber-300 text-base">$20</span>
+          </div>
+          <button id="btnCloseShop" class="btn-ui bg-slate-700 text-white font-bold w-9 h-9 rounded-full flex items-center justify-center">✕</button>
+        </div>
+      </div>
+
+      <!-- 3 Tabs: Bait Shop | Rods | Upgrade Tree -->
+      <div class="flex gap-1.5 sm:gap-2 px-3 sm:px-4 pt-2.5 bg-slate-900/45 border-b border-slate-700/60 overflow-x-auto">
+        <button id="tabShopBait" class="font-display font-bold px-3.5 sm:px-4 py-2 rounded-t-xl text-xs sm:text-sm bg-amber-400 text-slate-950 shrink-0">
+          🪱 Baits
+        </button>
+        <button id="tabShopRods" class="font-display font-bold px-3.5 sm:px-4 py-2 rounded-t-xl text-xs sm:text-sm bg-slate-800/80 text-slate-300 shrink-0">
+          🎣 Rods
+        </button>
+        <button id="tabShopTree" class="font-display font-bold px-3.5 sm:px-4 py-2 rounded-t-xl text-xs sm:text-sm bg-slate-800/80 text-slate-300 shrink-0">
+          🌳 Upgrade Tree
+        </button>
+      </div>
+
+      <!-- Bait Shop Panel -->
+      <div id="panelShopBait" class="modal-scroll p-3.5 sm:p-4 overflow-y-auto flex-1">
+        <div id="baitShopList" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
+      </div>
+
+      <!-- Rods Shop Panel -->
+      <div id="panelShopRods" class="hidden modal-scroll p-3.5 sm:p-4 overflow-y-auto flex-1">
+        <div class="mb-3 px-3 py-2 rounded-xl bg-slate-900/75 border border-sky-400/30 text-xs text-slate-200 flex items-center gap-2">
+          <span class="text-base">💡</span>
+          <span>Higher-tier fish fight fiercely! Equip a stronger <strong>Power Tier</strong> rod to avoid <strong>ROD TOO WEAK</strong> tension penalties.</span>
+        </div>
+        <div id="rodShopList" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
+      </div>
+
+      <!-- Upgrade Tree Panel -->
+      <div id="panelShopTree" class="hidden flex-1 flex flex-col overflow-hidden">
+        <!-- Branch Legend -->
+        <div class="px-3 py-2 bg-slate-900/45 border-b border-slate-700/50 flex flex-wrap justify-center gap-3 text-[11px] font-bold">
+          <span class="text-emerald-300">● Reel & Speed</span>
+          <span class="text-sky-300">● Control & Drift</span>
+          <span class="text-amber-300">● Economy & Luck</span>
+        </div>
+
+        <!-- Scrollable Interactive SVG Tree -->
+        <div class="modal-scroll flex-1 overflow-auto p-3 flex items-start sm:items-center justify-start sm:justify-center">
+          <div class="relative w-[620px] min-w-[620px] h-[390px] mx-auto">
+            <svg id="upgradeSvg" class="absolute inset-0 w-full h-full pointer-events-none" viewBox="0 0 620 390"></svg>
+            <div id="upgradeNodesLayer" class="absolute inset-0"></div>
+          </div>
+        </div>
+
+        <!-- Inspector & Purchase Bar -->
+        <div id="upgradeInspector" class="bg-slate-950/92 border-t-2 border-amber-600/50 p-3.5 sm:px-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2.5"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- FISH LOG & SAVE RESET MODAL                               -->
+  <!-- ========================================================= -->
+  <div id="logModal" class="hidden fixed inset-0 z-40 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-2 sm:p-4">
+    <div class="wood-modal rounded-3xl w-full max-w-3xl max-h-[88dvh] flex flex-col overflow-hidden">
+      <div class="px-4 py-3 sm:px-5 bg-slate-900/75 border-b border-amber-700/50 flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2.5">
+          <span class="text-2xl">📖</span>
+          <div>
+            <h2 class="font-display font-bold text-lg sm:text-xl text-sky-200 leading-tight">Angler's Fish Log</h2>
+            <p id="logSubtitle" class="text-[11px] text-slate-300">0/18 Species Discovered</p>
+          </div>
+        </div>
+        <div class="flex items-center gap-1.5 sm:gap-2">
+          <button id="btnToggleSaveCode" class="btn-ui bg-sky-900/80 border border-sky-400/40 text-sky-100 text-xs font-bold px-2.5 py-1.5 rounded-xl">💾 Save</button>
+          <button id="btnAskReset" class="btn-ui bg-rose-900/75 border border-rose-400/40 text-rose-200 text-xs font-bold px-2.5 py-1.5 rounded-xl">Reset Save</button>
+          <button id="btnCloseLog" class="btn-ui bg-slate-700 text-white font-bold w-9 h-9 rounded-full flex items-center justify-center">✕</button>
+        </div>
+      </div>
+
+      <!-- Inline Save Code Backup / Restore bar -->
+      <div id="saveCodeBar" class="hidden px-4 py-3 bg-slate-900/95 border-b border-sky-500/40 flex flex-col gap-2 text-xs">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <span id="saveStatusText" class="text-sky-200 font-bold">Auto-save active. Copy your code to back up or transfer progress:</span>
+          <button id="btnCopySaveCode" class="btn-ui bg-emerald-600 text-white px-3 py-1.5 rounded-lg font-bold">📋 Copy Save Code</button>
+        </div>
+        <div class="flex gap-2">
+          <input id="inputSaveCode" type="text" placeholder="Paste a save code here to load..." class="flex-1 bg-slate-950/90 border border-slate-600 rounded-lg px-2.5 py-1.5 text-xs text-slate-100 placeholder-slate-400 focus:outline-none focus:border-sky-400 select-text" style="user-select: text; -webkit-user-select: text;" />
+          <button id="btnLoadSaveCode" class="btn-ui bg-amber-400 text-slate-950 px-3 py-1.5 rounded-lg font-display font-bold shrink-0">Load</button>
+        </div>
+      </div>
+
+      <!-- Discreet inline reset confirmation bar (never uses confirm/alert) -->
+      <div id="resetConfirmBar" class="hidden px-4 py-2.5 bg-rose-950/90 border-b border-rose-500/50 flex flex-wrap items-center justify-between gap-2 text-xs">
+        <span class="text-rose-100 font-bold">Erase all coins, rods, baits, upgrades & fish log?</span>
+        <div class="flex gap-2">
+          <button id="btnCancelReset" class="btn-ui bg-slate-700 text-white px-3 py-1 rounded-lg font-bold">Cancel</button>
+          <button id="btnDoReset" class="btn-ui bg-rose-600 text-white px-3 py-1 rounded-lg font-bold">Yes, Reset</button>
+        </div>
+      </div>
+
+      <div id="fishLogGrid" class="modal-scroll p-3.5 sm:p-4 overflow-y-auto grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2.5"></div>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- GAME ENGINE: PLATFORMER, RODS, MINIGAME, VICTORY, AUDIO   -->
+  <!-- ========================================================= -->
+  <script>
+    (() => {
+      'use strict';
+
+      /* ==========================================================
+         1. GAME DATA: 6-TIER RARITIES, RODS, BAITS, 18 FISH, UPGRADES
+         Strict Order: Bronze -> Silver -> Green -> Blue -> Gold -> Purple (Mythic)
+      ========================================================== */
+      const RARITIES = {
+        common:    { tier: 1, reqRodTier: 1, sweetBase: 28, label: 'Common',    color: '#cd7f32', bg: 'bg-[#cd7f32]/25', border: 'border-[#cd7f32]/85', text: 'text-[#e8a463]' },
+        uncommon:  { tier: 2, reqRodTier: 1, sweetBase: 25, label: 'Uncommon',  color: '#c0c8d4', bg: 'bg-[#c0c8d4]/25', border: 'border-[#c0c8d4]/85', text: 'text-[#e2e8f0]' },
+        rare:      { tier: 3, reqRodTier: 2, sweetBase: 22, label: 'Rare',      color: '#2ecc71', bg: 'bg-[#2ecc71]/25', border: 'border-[#2ecc71]/80', text: 'text-[#6ee7b7]' },
+        epic:      { tier: 4, reqRodTier: 3, sweetBase: 18, label: 'Epic',      color: '#3498db', bg: 'bg-[#3498db]/25', border: 'border-[#3498db]/85', text: 'text-[#7dd3fc]' },
+        legendary: { tier: 5, reqRodTier: 4, sweetBase: 15, label: 'Legendary', color: '#f1c40f', bg: 'bg-[#f1c40f]/25', border: 'border-[#f1c40f]/85', text: 'text-[#fde047]' },
+        mythic:    { tier: 6, reqRodTier: 6, sweetBase: 12, label: 'Mythic',    color: '#a855f7', bg: 'bg-[#a855f7]/30', border: 'border-[#a855f7]/90', text: 'text-[#e9d5ff]' }
+      };
+
+      const RARITY_ORDER = ['common', 'uncommon', 'rare', 'epic', 'legendary', 'mythic'];
+
+      // 5 Buyable Fishing Rods
+      const RODS = [
+        {
+          id: 'bamboo', name: 'Bamboo Pole', shortName: 'Bamboo', icon: '🎋',
+          cost: 0, powerTier: 1,
+          driftControl: 1.00, sweetBonus: 0, reelPower: 1.00, edgeGrace: 1.00,
+          shaftColor: '#e9c46a', accentColor: '#9c6644', aura: null,
+          desc: 'Trusty starter pole. Comfortable for Common & Uncommon catches.'
+        },
+        {
+          id: 'fiberglass', name: 'Fiberglass Cast', shortName: 'Fiberglass', icon: '🎣',
+          cost: 180, powerTier: 2,
+          driftControl: 1.15, sweetBonus: 3.5, reelPower: 1.14, edgeGrace: 1.15,
+          shaftColor: '#2dd4bf', accentColor: '#0f766e', aura: null,
+          desc: 'Flexible teal composite. Solid stability for Rare & early Epic fish.'
+        },
+        {
+          id: 'carbon', name: 'Carbon Pro Rod', shortName: 'Carbon Pro', icon: '⚡',
+          cost: 650, powerTier: 3,
+          driftControl: 1.32, sweetBonus: 7.0, reelPower: 1.32, edgeGrace: 1.35,
+          shaftColor: '#1e293b', accentColor: '#38bdf8', aura: null,
+          desc: 'Sleek high-tension carbon. Built to handle Epic fish reliably.'
+        },
+        {
+          id: 'titanium', name: 'Titanium Master Rod', shortName: 'Titanium', icon: '🛡️',
+          cost: 1800, powerTier: 4,
+          driftControl: 1.54, sweetBonus: 10.5, reelPower: 1.54, edgeGrace: 1.58,
+          shaftColor: '#e2e8f0', accentColor: '#facc15', aura: 'rgba(250, 204, 21, 0.35)',
+          desc: 'Heavy-duty drift damping & wide sweet spot. Practically required for Legendary fish.'
+        },
+        {
+          id: 'celestial', name: 'Celestial Mythic Rod', shortName: 'Celestial', icon: '🔮',
+          cost: 4800, powerTier: 5,
+          driftControl: 1.82, sweetBonus: 15.0, reelPower: 1.82, edgeGrace: 1.90,
+          shaftColor: '#c084fc', accentColor: '#facc15', aura: 'rgba(168, 85, 247, 0.72)',
+          desc: 'Forged for the abyss. Maximum stability & reel power — essential to land a Mythic fish.'
+        }
+      ];
+
+      // 5 Balanced Bait Tiers (Consumed immediately on cast — even on miss/snap)
+      const BAITS = [
+        {
+          id: 'worm', name: 'Earthworm', icon: '🪱', cost: 4, packCost: 15,
+          desc: 'Fresh shore worm. Attracts Common & occasional Uncommon fish.',
+          weights: { common: 72, uncommon: 25, rare: 3, epic: 0, legendary: 0, mythic: 0 }
+        },
+        {
+          id: 'cricket', name: 'Cricket', icon: '🦗', cost: 14, packCost: 58,
+          desc: 'Bouncy hopper. Higher odds for Uncommon & Rare catches.',
+          weights: { common: 12, uncommon: 56, rare: 29, epic: 3, legendary: 0, mythic: 0 }
+        },
+        {
+          id: 'minnow', name: 'Minnow', icon: '🐟', cost: 38, packCost: 160,
+          desc: 'Silver baitfish. Draws hungry Rare, Epic & rare Legendary predators.',
+          weights: { common: 0, uncommon: 16, rare: 52, epic: 29, legendary: 3, mythic: 0 }
+        },
+        {
+          id: 'shrimp', name: 'Golden Grub', icon: '🦐', cost: 110, packCost: 460,
+          desc: 'Glowing deep-water bait for Epic, Legendary & rare Mythic giants.',
+          weights: { common: 0, uncommon: 0, rare: 16, epic: 51, legendary: 32, mythic: 1 }
+        },
+        {
+          id: 'golden', name: 'Mythic Lure', icon: '🔮', cost: 280, packCost: 1200,
+          desc: 'Masterwork arcane lure. Best odds for Legendary & top-tier Mythic bosses.',
+          weights: { common: 0, uncommon: 0, rare: 0, epic: 25, legendary: 70, mythic: 5 }
+        }
+      ];
+
+      // 18 Procedurally Drawn Fish Species (Sharply scaled difficulty by rarity)
+      const FISH_SPECIES = [
+        // Tier 1: Common — Bronze ($9 - $13)
+        { id: 'bluegill',  name: 'Sunny Bluegill',  rarity: 'common',    baseValue: 9,    baseWeight: 0.9,   diff: 1.00, dart: 0.60, body: '#4ea8de', belly: '#fde047', fin: '#2563eb', pattern: 'stripes', shape: 'round' },
+        { id: 'perch',     name: 'Yellow Perch',    rarity: 'common',    baseValue: 11,   baseWeight: 1.4,   diff: 1.12, dart: 0.70, body: '#eab308', belly: '#fef9c3', fin: '#ea580c', pattern: 'stripes', shape: 'oval' },
+        { id: 'carp',      name: 'River Carp',      rarity: 'common',    baseValue: 13,   baseWeight: 3.1,   diff: 1.24, dart: 0.78, body: '#a16207', belly: '#e7e5e4', fin: '#78350f', pattern: 'scales',  shape: 'chubby' },
+
+        // Tier 2: Uncommon — Silver ($22 - $32)
+        { id: 'trout',     name: 'Rainbow Trout',   rarity: 'uncommon',  baseValue: 22,   baseWeight: 2.8,   diff: 1.60, dart: 1.05, body: '#38bdf8', belly: '#f472b6', fin: '#0284c7', pattern: 'spots',   shape: 'sleek' },
+        { id: 'bass',      name: 'Largemouth Bass', rarity: 'uncommon',  baseValue: 27,   baseWeight: 4.6,   diff: 1.78, dart: 1.20, body: '#16a34a', belly: '#dcfce7', fin: '#15803d', pattern: 'midline', shape: 'oval' },
+        { id: 'catfish',   name: 'Whisker Catfish', rarity: 'uncommon',  baseValue: 32,   baseWeight: 7.5,   diff: 1.95, dart: 1.25, body: '#475569', belly: '#cbd5e1', fin: '#334155', pattern: 'whisker', shape: 'chubby' },
+
+        // Tier 3: Rare — Green ($56 - $82)
+        { id: 'pike',      name: 'Northern Pike',   rarity: 'rare',      baseValue: 56,   baseWeight: 9.4,   diff: 2.45, dart: 1.70, body: '#0d9488', belly: '#fef08a', fin: '#0f766e', pattern: 'spots',   shape: 'sleek' },
+        { id: 'salmon',    name: 'King Salmon',     rarity: 'rare',      baseValue: 68,   baseWeight: 14.2,  diff: 2.68, dart: 1.92, body: '#f43f5e', belly: '#cbd5e1', fin: '#9f1239', pattern: 'scales',  shape: 'sleek' },
+        { id: 'snapper',   name: 'Ruby Snapper',    rarity: 'rare',      baseValue: 82,   baseWeight: 8.8,   diff: 2.88, dart: 2.05, body: '#ef4444', belly: '#fecaca', fin: '#f97316', pattern: 'stripes', shape: 'round' },
+
+        // Tier 4: Epic — Blue ($145 - $210) — Practically requires Carbon Pro Rod + mid upgrades
+        { id: 'sturgeon',  name: 'Lake Sturgeon',   rarity: 'epic',      baseValue: 145,  baseWeight: 36.0,  diff: 3.55, dart: 2.65, body: '#3b82f6', belly: '#dbeafe', fin: '#1d4ed8', pattern: 'armor',   shape: 'sleek' },
+        { id: 'koi',       name: 'Imperial Koi',    rarity: 'epic',      baseValue: 175,  baseWeight: 11.5,  diff: 3.80, dart: 2.90, body: '#f8fafc', belly: '#fb923c', fin: '#ef4444', pattern: 'koi',     shape: 'chubby' },
+        { id: 'mahi',      name: 'Emerald Mahi',    rarity: 'epic',      baseValue: 210,  baseWeight: 22.0,  diff: 4.05, dart: 3.15, body: '#10b981', belly: '#fde047', fin: '#0ea5e9', pattern: 'spots',   shape: 'sleek' },
+
+        // Tier 5: Legendary — Gold ($360 - $520) — Practically requires Titanium Master Rod + late upgrades
+        { id: 'marlin',    name: 'Azure Marlin',    rarity: 'legendary', baseValue: 360,  baseWeight: 58.0,  diff: 4.80, dart: 3.80, body: '#2563eb', belly: '#bae6fd', fin: '#1d4ed8', pattern: 'sword',   shape: 'sleek' },
+        { id: 'gilded',    name: 'Gilded Leviathan',rarity: 'legendary', baseValue: 435,  baseWeight: 74.0,  diff: 5.15, dart: 4.10, body: '#f59e0b', belly: '#fef08a', fin: '#b45309', pattern: 'crown',   shape: 'oval' },
+        { id: 'dragon',    name: 'Solaris Dragon',  rarity: 'legendary', baseValue: 520,  baseWeight: 49.0,  diff: 5.50, dart: 4.45, body: '#f97316', belly: '#fef08a', fin: '#ef4444', pattern: 'crown',   shape: 'sleek' },
+
+        // Tier 6 (BOSS): Mythic — Purple ($920 - $1350) — Practically requires Celestial Mythic Rod + near-max upgrades
+        { id: 'oarfish',   name: 'Astral Oarfish',  rarity: 'mythic',    baseValue: 920,  baseWeight: 92.0,  diff: 6.45, dart: 5.30, body: '#c084fc', belly: '#f3e8ff', fin: '#9333ea', pattern: 'glow',    shape: 'sleek' },
+        { id: 'astralkoi', name: 'Astral Koi',      rarity: 'mythic',    baseValue: 1120, baseWeight: 64.0,  diff: 6.80, dart: 5.65, body: '#a855f7', belly: '#e9d5ff', fin: '#7e22ce', pattern: 'glow',    shape: 'chubby' },
+        { id: 'emperor',   name: 'Abyssal Emperor', rarity: 'mythic',    baseValue: 1350, baseWeight: 120.0, diff: 7.20, dart: 6.05, body: '#7e22ce', belly: '#f5d0fe', fin: '#c084fc', pattern: 'crown',   shape: 'oval' }
+      ];
+
+      // Rebalanced Visual Branching Upgrade Tree (Meaningful & Necessary, Not OP)
+      const UPGRADES = [
+        // ROOT (Owned from start)
+        {
+          id: 'bamboo_rod', name: 'Angler Basics', icon: '⚓', branch: 'root',
+          cost: 0, parent: null, x: 310, y: 48,
+          summary: 'Core shoreline technique. Unlocks all three permanent upgrade branches.'
+        },
+
+        // BRANCH 1 — REEL & SPEED
+        {
+          id: 'fast_reel', name: 'Oiled Bearings', icon: '⚙️', branch: 'reel',
+          cost: 75, parent: 'bamboo_rod', x: 110, y: 145,
+          summary: '+12% faster reel fill rate & 10% quicker bite time.'
+        },
+        {
+          id: 'heavy_crank', name: 'Geared Crank', icon: '🔧', branch: 'reel',
+          cost: 320, parent: 'fast_reel', x: 110, y: 245,
+          summary: '+16% bonus reeling speed inside the green Center Sweet Spot.'
+        },
+        {
+          id: 'turbo_winch', name: 'Deep-Sea Winch', icon: '⚡', branch: 'reel',
+          cost: 1100, parent: 'heavy_crank', x: 110, y: 342,
+          summary: '+20% overall reel speed, 15% quicker bites & +35% yellow-zone progress.'
+        },
+
+        // BRANCH 2 — CONTROL & DRIFT
+        {
+          id: 'counterweight', name: 'Balanced Grip', icon: '⚖️', branch: 'control',
+          cost: 85, parent: 'bamboo_rod', x: 310, y: 145,
+          summary: '+14% stronger Left/Right steering power against fish drift.'
+        },
+        {
+          id: 'gyro_stab', name: 'Stabilizer Weights', icon: '🎯', branch: 'control',
+          cost: 360, parent: 'counterweight', x: 310, y: 245,
+          summary: '+4.5% wider green Center Sweet Spot & 12% calmer fish drift.'
+        },
+        {
+          id: 'tension_line', name: 'Braided Line', icon: '🛡️', branch: 'control',
+          cost: 1250, parent: 'gyro_stab', x: 310, y: 342,
+          summary: '30% slower red-edge snap buildup & 18% softer sudden fish surges.'
+        },
+
+        // BRANCH 3 — ECONOMY & LUCK
+        {
+          id: 'lucky_bobber', name: 'Painted Bobber', icon: '🔴', branch: 'economy',
+          cost: 95, parent: 'bamboo_rod', x: 510, y: 145,
+          summary: '+15% higher coin payout on every fish caught.'
+        },
+        {
+          id: 'shiny_sinker', name: 'Gleaming Sinker', icon: '🍀', branch: 'economy',
+          cost: 420, parent: 'lucky_bobber', x: 510, y: 245,
+          summary: '+18% luck boost toward Rare, Epic, Legendary & Mythic bites.'
+        },
+        {
+          id: 'golden_hook', name: 'Gilded Hook', icon: '🪝', branch: 'economy',
+          cost: 1450, parent: 'shiny_sinker', x: 510, y: 342,
+          summary: '+22% extra fish coin value & 15% chance to save bait on a catch!'
+        }
+      ];
+
+      const BRANCH_COLORS = {
+        root:    { stroke: '#fbbf24', bg: 'from-amber-500 to-orange-600',  ring: 'border-amber-300' },
+        reel:    { stroke: '#34d399', bg: 'from-emerald-500 to-teal-600',  ring: 'border-emerald-300' },
+        control: { stroke: '#38bdf8', bg: 'from-sky-500 to-blue-600',      ring: 'border-sky-300' },
+        economy: { stroke: '#facc15', bg: 'from-yellow-500 to-amber-600',  ring: 'border-yellow-300' }
+      };
+
+      const VALID_ROD_IDS = new Set(RODS.map(r => r.id));
+      const VALID_BAIT_IDS = new Set(BAITS.map(b => b.id));
+      const VALID_FISH_IDS = new Set(FISH_SPECIES.map(f => f.id));
+      const VALID_UPGRADE_IDS = new Set(UPGRADES.map(u => u.id));
+
+      /* ==========================================================
+         2. BULLETPROOF WEB AUDIO SYNTHESIZER (Safe on iOS/Mobile)
+      ========================================================== */
+      const SFX = (() => {
+        let ctx = null;
+        let muted = false;
+
+        function ensure() {
+          if (muted) return null;
+          try {
+            if (!ctx) {
+              const AC = window.AudioContext || window.webkitAudioContext;
+              if (!AC) return null;
+              ctx = new AC();
+            }
+            if (ctx.state === 'suspended') {
+              ctx.resume().catch(() => {});
+            }
+            return ctx;
+          } catch {
+            return null;
+          }
+        }
+
+        function setMuted(v) { muted = !!v; }
+        function isMuted() { return muted; }
+
+        function tone(freq, endFreq, dur, type = 'sine', vol = 0.14, delay = 0) {
+          try {
+            const c = ensure();
+            if (!c) return;
+            const t = c.currentTime + delay;
+            const osc = c.createOscillator();
+            const gain = c.createGain();
+            osc.type = type;
+            osc.frequency.setValueAtTime(Math.max(20, freq), t);
+            if (endFreq !== freq) {
+              osc.frequency.exponentialRampToValueAtTime(Math.max(20, endFreq), t + dur);
+            }
+            gain.gain.setValueAtTime(Math.max(0.001, vol), t);
+            gain.gain.exponentialRampToValueAtTime(0.001, t + dur);
+            osc.connect(gain).connect(c.destination);
+            osc.start(t);
+            osc.stop(t + dur + 0.02);
+          } catch {
+            // Audio errors must never break gameplay
+          }
+        }
+
+        let lastStep = 0;
+        function footstep(onWood) {
+          const c = ensure();
+          if (!c || c.currentTime - lastStep < 0.22) return;
+          lastStep = c.currentTime;
+          tone(onWood ? 175 : 115, onWood ? 95 : 65, 0.055, 'triangle', 0.06);
+        }
+
+        function jump() { tone(220, 480, 0.14, 'sine', 0.12); }
+        function dig() { tone(160, 90, 0.09, 'sawtooth', 0.08); tone(320, 520, 0.1, 'triangle', 0.1, 0.06); }
+        function cast() { tone(360, 190, 0.18, 'triangle', 0.11); }
+        function plop() { tone(440, 140, 0.11, 'sine', 0.18); tone(180, 310, 0.08, 'sine', 0.1, 0.09); }
+        function bite() { tone(880, 920, 0.14, 'triangle', 0.2); tone(1318, 1380, 0.22, 'triangle', 0.2, 0.08); }
+        function hook() { tone(280, 680, 0.12, 'sine', 0.18); }
+
+        let lastTick = 0;
+        function reelClick() {
+          const c = ensure();
+          if (!c || c.currentTime - lastTick < 0.09) return;
+          lastTick = c.currentTime;
+          tone(740 + Math.random() * 140, 620, 0.032, 'triangle', 0.055);
+        }
+
+        let lastWarn = 0;
+        function tensionHum() {
+          const c = ensure();
+          if (!c || c.currentTime - lastWarn < 0.15) return;
+          lastWarn = c.currentTime;
+          tone(145, 115, 0.11, 'sawtooth', 0.075);
+        }
+
+        function catchFanfare(rarity) {
+          if (rarity === 'mythic') {
+            const notes = [523, 659, 784, 988, 1175, 1568];
+            notes.forEach((f, i) => tone(f, f * 1.02, 0.36, 'triangle', 0.16, i * 0.075));
+          } else if (rarity === 'legendary' || rarity === 'epic') {
+            const notes = [523, 659, 784, 1046, 1318];
+            notes.forEach((f, i) => tone(f, f, 0.28, 'triangle', 0.15, i * 0.075));
+          } else {
+            const notes = [523, 659, 784, 1046];
+            notes.forEach((f, i) => tone(f, f, 0.26, 'sine', 0.14, i * 0.075));
+          }
+        }
+
+        // Grand multi-chord Ender Dragon-style Victory Fanfare
+        function mythicVictoryFanfare() {
+          const chords = [
+            { delay: 0.00, dur: 0.45, freqs: [261.6, 329.6, 392.0, 523.3] },
+            { delay: 0.32, dur: 0.45, freqs: [293.7, 370.0, 440.0, 587.3] },
+            { delay: 0.64, dur: 0.50, freqs: [329.6, 415.3, 493.9, 659.3] },
+            { delay: 1.00, dur: 1.35, freqs: [392.0, 493.9, 587.3, 784.0, 1046.5] }
+          ];
+          chords.forEach(ch => {
+            ch.freqs.forEach((f, idx) => {
+              tone(f, f * 1.005, ch.dur, idx === 0 ? 'sawtooth' : 'triangle', idx === 0 ? 0.08 : 0.11, ch.delay);
+            });
+          });
+          // Cosmic sparkle arpeggio
+          [1046, 1318, 1568, 2093].forEach((f, i) => {
+            tone(f, f * 1.02, 0.45, 'sine', 0.09, 1.08 + i * 0.09);
+          });
+        }
+
+        function snap() { tone(320, 85, 0.32, 'sawtooth', 0.14); }
+        function coin() { tone(1046, 1046, 0.12, 'sine', 0.14); tone(1568, 1568, 0.2, 'sine', 0.14, 0.06); }
+        function upgrade() { [523, 659, 784, 1046].forEach((f, i) => tone(f, f, 0.2, 'triangle', 0.14, i * 0.055)); }
+
+        return { ensure, setMuted, isMuted, footstep, jump, dig, cast, plop, bite, hook, reelClick, tensionHum, catchFanfare, mythicVictoryFanfare, snap, coin, upgrade };
+      })();
+
+      /* ==========================================================
+         3. BULLETPROOF SAVE LOADING, MIGRATION & PERSISTENCE
+      ========================================================== */
+      const SAVE_KEY = 'reely_good_fishing_platformer_v1';
+      const WIN_NAME_PREFIX = '__RGF_SAVE_V1__';
+      let persistentStorageAvailable = true;
+
+      function defaultState() {
+        return {
+          money: 20,
+          totalEarned: 20,
+          selectedBait: 'worm',
+          baits: { worm: 8, cricket: 0, minnow: 0, shrimp: 0, golden: 0 },
+          rods: ['bamboo'],
+          equippedRod: 'bamboo',
+          upgrades: { bamboo_rod: true },
+          totalCaught: 0,
+          fishLog: {},
+          mythicVictoryShown: false,
+          muted: false
+        };
+      }
+
+      function sanitizeState(parsed) {
+        const clean = defaultState();
+        if (!parsed || typeof parsed !== 'object') return clean;
+
+        if (typeof parsed.money === 'number' && Number.isFinite(parsed.money) && parsed.money >= 0) {
+          clean.money = Math.floor(parsed.money);
+        }
+
+        if (typeof parsed.totalEarned === 'number' && Number.isFinite(parsed.totalEarned) && parsed.totalEarned >= 0) {
+          clean.totalEarned = Math.max(clean.money, Math.floor(parsed.totalEarned));
+        } else {
+          clean.totalEarned = clean.money;
+        }
+
+        if (parsed.baits && typeof parsed.baits === 'object') {
+          for (const id of VALID_BAIT_IDS) {
+            const v = parsed.baits[id];
+            if (typeof v === 'number' && Number.isFinite(v) && v >= 0) {
+              clean.baits[id] = Math.floor(v);
+            }
+          }
+        }
+
+        if (typeof parsed.selectedBait === 'string' && VALID_BAIT_IDS.has(parsed.selectedBait)) {
+          clean.selectedBait = parsed.selectedBait;
+        }
+
+        // Rods migration (always includes 'bamboo')
+        const rodSet = new Set(['bamboo']);
+        if (Array.isArray(parsed.rods)) {
+          for (const rId of parsed.rods) {
+            if (typeof rId === 'string' && VALID_ROD_IDS.has(rId)) rodSet.add(rId);
+          }
+        }
+        clean.rods = Array.from(rodSet);
+
+        if (typeof parsed.equippedRod === 'string' && rodSet.has(parsed.equippedRod)) {
+          clean.equippedRod = parsed.equippedRod;
+        } else {
+          clean.equippedRod = 'bamboo';
+        }
+
+        // Upgrades
+        clean.upgrades = { bamboo_rod: true };
+        if (parsed.upgrades && typeof parsed.upgrades === 'object') {
+          for (const id of VALID_UPGRADE_IDS) {
+            if (parsed.upgrades[id] === true) clean.upgrades[id] = true;
+          }
+        }
+
+        if (typeof parsed.totalCaught === 'number' && Number.isFinite(parsed.totalCaught) && parsed.totalCaught >= 0) {
+          clean.totalCaught = Math.floor(parsed.totalCaught);
+        }
+
+        if (parsed.fishLog && typeof parsed.fishLog === 'object') {
+          for (const id of VALID_FISH_IDS) {
+            const entry = parsed.fishLog[id];
+            if (entry && typeof entry === 'object') {
+              const count = (typeof entry.count === 'number' && Number.isFinite(entry.count) && entry.count > 0)
+                ? Math.floor(entry.count) : 1;
+              const maxWeight = (typeof entry.maxWeight === 'number' && Number.isFinite(entry.maxWeight) && entry.maxWeight > 0)
+                ? +entry.maxWeight.toFixed(1) : 1.0;
+              clean.fishLog[id] = { count, maxWeight };
+            }
+          }
+        }
+
+        clean.mythicVictoryShown = Boolean(parsed.mythicVictoryShown);
+        clean.muted = Boolean(parsed.muted);
+        return clean;
+      }
+
+      function loadState() {
+        let raw = null;
+        // 1. Try localStorage (standard persistent browser storage)
+        try {
+          raw = localStorage.getItem(SAVE_KEY);
+        } catch {
+          persistentStorageAvailable = false;
+        }
+        // 2. Fallback to sessionStorage
+        if (!raw) {
+          try {
+            raw = sessionStorage.getItem(SAVE_KEY);
+          } catch {}
+        }
+        // 3. Fallback to window.name (persists across reloads even in sandboxed iframes)
+        if (!raw) {
+          try {
+            if (typeof window.name === 'string' && window.name.startsWith(WIN_NAME_PREFIX)) {
+              raw = window.name.slice(WIN_NAME_PREFIX.length);
+            }
+          } catch {}
+        }
+        if (!raw) return defaultState();
+        try {
+          return sanitizeState(JSON.parse(raw));
+        } catch {
+          return defaultState();
+        }
+      }
+
+      function saveState() {
+        const json = JSON.stringify(state);
+        try {
+          localStorage.setItem(SAVE_KEY, json);
+          persistentStorageAvailable = true;
+        } catch {
+          persistentStorageAvailable = false;
+        }
+        try {
+          sessionStorage.setItem(SAVE_KEY, json);
+        } catch {}
+        try {
+          window.name = WIN_NAME_PREFIX + json;
+        } catch {}
+      }
+
+      function exportSaveCode() {
+        const json = JSON.stringify(state);
+        return 'RGF1:' + btoa(unescape(encodeURIComponent(json)));
+      }
+
+      function importSaveCode(code) {
+        const trimmed = (code || '').trim();
+        if (!trimmed) return false;
+        try {
+          const payload = trimmed.startsWith('RGF1:') ? trimmed.slice(5) : trimmed;
+          const json = trimmed.startsWith('{') ? trimmed : decodeURIComponent(escape(atob(payload)));
+          const parsed = JSON.parse(json);
+          state = sanitizeState(parsed);
+          SFX.setMuted(state.muted);
+          saveState();
+          ensureValidBait();
+          updateHUD();
+          updateActionButton();
+          return true;
+        } catch {
+          return false;
+        }
+      }
+
+      let state = loadState();
+      SFX.setMuted(state.muted);
+
+      function getRod(id = state.equippedRod) {
+        return RODS.find(r => r.id === id) || RODS[0];
+      }
+
+      function getBait(id) {
+        return BAITS.find(b => b.id === id) || BAITS[0];
+      }
+
+      function totalBaits() {
+        let sum = 0;
+        for (const b of BAITS) sum += Math.max(0, state.baits[b.id] || 0);
+        return sum;
+      }
+
+      function ensureValidBait() {
+        if (!VALID_BAIT_IDS.has(state.selectedBait)) state.selectedBait = 'worm';
+        if ((state.baits[state.selectedBait] || 0) <= 0) {
+          const fallback = BAITS.find(b => (state.baits[b.id] || 0) > 0);
+          if (fallback) state.selectedBait = fallback.id;
+        }
+      }
+
+      function hasUpg(id) {
+        return state.upgrades[id] === true;
+      }
+
+      function hasMythicCrown() {
+        if (state.mythicVictoryShown) return true;
+        return FISH_SPECIES.some(f => f.rarity === 'mythic' && state.fishLog[f.id]);
+      }
+
+      function getStats() {
+        const rod = getRod();
+        const reelSpeed = rod.reelPower * (hasUpg('fast_reel') ? 1.12 : 1) * (hasUpg('turbo_winch') ? 1.20 : 1);
+        const biteSpeed = (hasUpg('fast_reel') ? 0.90 : 1) * (hasUpg('turbo_winch') ? 0.85 : 1);
+        const sweetBonus = hasUpg('heavy_crank') ? 1.16 : 1;
+        const yellowMult = hasUpg('turbo_winch') ? 1.35 : 1;
+
+        const steerForce = rod.driftControl * (hasUpg('counterweight') ? 1.14 : 1);
+        const sweetExtra = rod.sweetBonus + (hasUpg('gyro_stab') ? 4.5 : 0);
+        const driftScale = (hasUpg('gyro_stab') ? 0.88 : 1) / Math.pow(rod.driftControl, 0.45);
+        const surgeScale = (hasUpg('tension_line') ? 0.82 : 1) / Math.pow(rod.driftControl, 0.35);
+        const edgeGrace = rod.edgeGrace * (hasUpg('tension_line') ? 1.30 : 1);
+
+        const sellMult = 1 + (hasUpg('lucky_bobber') ? 0.15 : 0) + (hasUpg('golden_hook') ? 0.22 : 0);
+        const luckBoost = hasUpg('shiny_sinker') ? 1.18 : 1;
+        const baitSaveChance = hasUpg('golden_hook') ? 0.15 : 0;
+
+        return {
+          rod, reelSpeed, biteSpeed, sweetBonus, yellowMult,
+          steerForce, sweetExtra, driftScale, surgeScale, edgeGrace,
+          sellMult, luckBoost, baitSaveChance
+        };
+      }
+
+      /* ==========================================================
+         4. WORLD GEOMETRY & PLATFORMER STATE
+      ========================================================== */
+      const WORLD = {
+        minX: 40,
+        maxX: 1290,
+        waterX: 895,
+        waterY: 22,
+        dockStartX: 870,
+        dockEndX: 1308,
+        dockY: -22,
+        shopDoorX: 255,
+        dirtPatchX: 525,
+        trophyBoardX: 745,
+        castZoneX: 1185
+      };
+
+      const FISH_PHASE = {
+        NONE: 'NONE',
+        AIMING: 'AIMING',
+        CASTING: 'CASTING',
+        WAITING: 'WAITING',
+        BITE: 'BITE',
+        REELING: 'REELING',
+        RESULT: 'RESULT'
+      };
+
+      const player = {
+        x: 640,
+        y: 0,
+        vx: 0,
+        vy: 0,
+        facing: 1,
+        onGround: true,
+        walkCycle: 0,
+        digCooldown: 0,
+        interactZone: null,
+        rodTipX: 720,
+        rodTipY: -75
+      };
+
+      const fishing = {
+        phase: FISH_PHASE.NONE,
+        castMeterPos: 0,
+        castMeterDir: 1,
+        castPower: 0.5,
+        castT: 0,
+        waitTimer: 0,
+        biteTimer: 0,
+        bobberX: 1450,
+        bobberY: WORLD.waterY,
+        startBobberX: 1320,
+        targetBobberX: 1520,
+        rodFlex: 0,
+        baitUsed: null,
+        hooked: null,
+
+        // Diegetic Reeling Minigame state
+        markerPos: 50,
+        markerVel: 0,
+        driftForce: 0,
+        targetDrift: 0,
+        driftTimer: 0,
+        surgeTimer: 0,
+        progress: 0,
+        danger: 0,
+        shakeAmt: 0,
+        inSweet: true,
+        inRed: false,
+        effectiveSweetWidth: 26,
+        tierDeficit: 0
+      };
+
+      const input = { left: false, right: false, mouseLeft: false, mouseRight: false };
+
+      let modalOpen = false;
+      let currentShopTab = 'bait';
+      let selectedUpgradeId = 'fast_reel';
+      let inputMode = (window.matchMedia && window.matchMedia('(pointer: coarse)').matches && window.innerWidth < 900)
+        ? 'touch'
+        : 'pc';
+
+      const cam = {
+        x: player.x,
+        targetX: player.x,
+        viewW: window.innerWidth,
+        viewH: window.innerHeight,
+        scale: 1
+      };
+
+      const fx = {
+        time: 0,
+        particles: [],
+        ripples: [],
+        smoke: [],
+        leapingFish: null,
+        clouds: [
+          { x: 120,  y: -215, s: 1.0,  spd: 10 },
+          { x: 560,  y: -250, s: 1.25, spd: 8 },
+          { x: 1040, y: -205, s: 0.9,  spd: 13 },
+          { x: 1520, y: -240, s: 1.15, spd: 9 }
+        ],
+        ambientFish: [
+          { x: 1080, y: 78,  vx: 24,  size: 13 },
+          { x: 1360, y: 128, vx: -18, size: 17 },
+          { x: 1580, y: 95,  vx: -28, size: 11 },
+          { x: 1220, y: 168, vx: 15,  size: 21 }
+        ]
+      };
+
+      /* ==========================================================
+         5. DOM REFERENCES
+      ========================================================== */
+      const canvas = document.getElementById('gameCanvas');
+      const ctx = canvas.getContext('2d');
+
+      const elHudMoney = document.getElementById('hudMoney');
+      const elHudBaitIcon = document.getElementById('hudBaitIcon');
+      const elHudBaitName = document.getElementById('hudBaitName');
+      const elHudBaitCount = document.getElementById('hudBaitCount');
+      const elHudRodIcon = document.getElementById('hudRodIcon');
+      const elHudRodName = document.getElementById('hudRodName');
+      const elHudRodTier = document.getElementById('hudRodTier');
+      const elHudSpeciesBadge = document.getElementById('hudSpeciesBadge');
+      const elBtnToggleMute = document.getElementById('btnToggleMute');
+      const elBtnToggleInputMode = document.getElementById('btnToggleInputMode');
+      const elHudModeIcon = document.getElementById('hudModeIcon');
+      const elHudModeText = document.getElementById('hudModeText');
+      const elMobileTouchControls = document.getElementById('mobileTouchControls');
+      const elPcKeybindBar = document.getElementById('pcKeybindBar');
+      const elPcKeybindContent = document.getElementById('pcKeybindContent');
+      const elToastLayer = document.getElementById('toastLayer');
+
+      const elBtnLeft = document.getElementById('btnTouchLeft');
+      const elBtnRight = document.getElementById('btnTouchRight');
+      const elBtnAction = document.getElementById('btnTouchAction');
+      const elActionIcon = document.getElementById('actionBtnIcon');
+      const elActionText = document.getElementById('actionBtnText');
+      const elBtnJumpAlt = document.getElementById('btnTouchJumpAlt');
+
+      const elCatchOverlay = document.getElementById('catchCardOverlay');
+      const elCatchBody = document.getElementById('catchCardBody');
+      const elMythicOverlay = document.getElementById('mythicVictoryOverlay');
+      const elMythicCard = document.getElementById('mythicVictoryCard');
+
+      const elShopModal = document.getElementById('shopModal');
+      const elShopMoney = document.getElementById('shopMoney');
+      const elTabShopBait = document.getElementById('tabShopBait');
+      const elTabShopRods = document.getElementById('tabShopRods');
+      const elTabShopTree = document.getElementById('tabShopTree');
+      const elPanelShopBait = document.getElementById('panelShopBait');
+      const elPanelShopRods = document.getElementById('panelShopRods');
+      const elPanelShopTree = document.getElementById('panelShopTree');
+      const elBaitShopList = document.getElementById('baitShopList');
+      const elRodShopList = document.getElementById('rodShopList');
+      const elUpgradeSvg = document.getElementById('upgradeSvg');
+      const elUpgradeNodes = document.getElementById('upgradeNodesLayer');
+      const elUpgradeInspector = document.getElementById('upgradeInspector');
+
+      const elLogModal = document.getElementById('logModal');
+      const elLogSubtitle = document.getElementById('logSubtitle');
+      const elFishLogGrid = document.getElementById('fishLogGrid');
+      const elResetConfirmBar = document.getElementById('resetConfirmBar');
+      const elSaveCodeBar = document.getElementById('saveCodeBar');
+      const elSaveStatusText = document.getElementById('saveStatusText');
+      const elInputSaveCode = document.getElementById('inputSaveCode');
+
+      /* ==========================================================
+         6. UI HELPERS, TOASTS, INPUT MODE & PROCEDURAL FISH ART
+      ========================================================== */
+      function showToast(msg, cls = 'bg-slate-900/90 border-sky-400/60 text-sky-100') {
+        const div = document.createElement('div');
+        div.className = `toast-item px-4 py-1.5 rounded-full border text-xs sm:text-sm font-display font-bold shadow-lg ${cls}`;
+        div.textContent = msg;
+        elToastLayer.innerHTML = '';
+        elToastLayer.appendChild(div);
+        setTimeout(() => { if (div.parentNode) div.remove(); }, 2300);
+      }
+
+      function updateInputModeUI() {
+        const isPC = inputMode === 'pc';
+        elMobileTouchControls.classList.toggle('hidden', isPC);
+        elPcKeybindBar.classList.toggle('hidden', !isPC);
+        elHudModeIcon.textContent = isPC ? '⌨️' : '📱';
+        elHudModeText.textContent = isPC ? 'PC' : 'Touch';
+        updatePCKeybindHints();
+      }
+
+      function setInputMode(mode, announce = false) {
+        if (inputMode === mode) return;
+        inputMode = mode;
+        clearInputs();
+        updateInputModeUI();
+        if (announce) {
+          showToast(
+            mode === 'pc' ? '⌨️ PC Keyboard & Mouse Mode active' : '📱 Touch Controls Mode active',
+            'bg-slate-900/90 border-sky-400/60 text-sky-100'
+          );
+        }
+      }
+
+      function updatePCKeybindHints() {
+        if (inputMode !== 'pc') return;
+        let html = '';
+        if (fishing.phase === FISH_PHASE.REELING) {
+          html = `
+            <span class="flex items-center gap-1"><span class="kbd-chip">A</span><span class="kbd-chip">D</span> or <span class="kbd-chip">◀</span><span class="kbd-chip">▶</span> Steer Meter</span>
+            <span class="text-slate-500">•</span>
+            <span class="flex items-center gap-1"><span class="kbd-chip">L-Click</span> Left / <span class="kbd-chip">R-Click</span> Right</span>
+          `;
+        } else if (fishing.phase === FISH_PHASE.AIMING) {
+          html = `
+            <span class="flex items-center gap-1 text-amber-300 font-extrabold"><span class="kbd-chip">Space</span> / <span class="kbd-chip">E</span> / <span class="kbd-chip">Click</span> STOP NEAR CENTER FOR MAX DISTANCE!</span>
+          `;
+        } else if (fishing.phase === FISH_PHASE.BITE) {
+          html = `
+            <span class="flex items-center gap-1 text-rose-300 font-extrabold"><span class="kbd-chip">Space</span> / <span class="kbd-chip">E</span> / <span class="kbd-chip">Click</span> HOOK FISH NOW!</span>
+          `;
+        } else if (fishing.phase === FISH_PHASE.WAITING || fishing.phase === FISH_PHASE.CASTING) {
+          html = `
+            <span class="text-sky-200">Waiting for a bite...</span>
+            <span class="text-slate-500">•</span>
+            <span class="flex items-center gap-1"><span class="kbd-chip">Space</span> / <span class="kbd-chip">E</span> Pull Line In</span>
+          `;
+        } else {
+          const actionHint = player.interactZone === 'shop'
+            ? '<span class="flex items-center gap-1 text-amber-200"><span class="kbd-chip">E</span> Enter Shop</span>'
+            : player.interactZone === 'dig'
+              ? '<span class="flex items-center gap-1 text-emerald-200"><span class="kbd-chip">E</span> Dig Worm</span>'
+              : player.interactZone === 'log'
+                ? '<span class="flex items-center gap-1 text-sky-200"><span class="kbd-chip">E</span> Fish Log</span>'
+                : player.interactZone === 'dock'
+                  ? '<span class="flex items-center gap-1 text-emerald-200"><span class="kbd-chip">Space</span> / <span class="kbd-chip">E</span> / <span class="kbd-chip">Click</span> Cast Line</span>'
+                  : '<span class="flex items-center gap-1"><span class="kbd-chip">W</span> / <span class="kbd-chip">Space</span> Jump</span>';
+
+          html = `
+            <span class="flex items-center gap-1"><span class="kbd-chip">A</span><span class="kbd-chip">D</span> Walk</span>
+            <span class="text-slate-500">•</span>
+            ${actionHint}
+            <span class="text-slate-500 hidden sm:inline">•</span>
+            <span class="hidden sm:flex items-center gap-1"><span class="kbd-chip">1</span>–<span class="kbd-chip">5</span> / <span class="kbd-chip">Q</span> Bait</span>
+          `;
+        }
+        elPcKeybindContent.innerHTML = html;
+      }
+
+      function selectBaitByIndex(idx) {
+        if (fishing.phase !== FISH_PHASE.NONE || modalOpen) return;
+        const b = BAITS[idx];
+        if (!b) return;
+        const qty = state.baits[b.id] || 0;
+        if (qty <= 0) {
+          showToast(`No ${b.icon} ${b.name} owned! Buy some at the Shop.`, 'bg-rose-950/90 border-rose-400/60 text-rose-100');
+          return;
+        }
+        state.selectedBait = b.id;
+        saveState();
+        updateHUD();
+        showToast(`Equipped ${b.icon} ${b.name} (x${qty})`);
+      }
+
+      function screenToWorld(sx, sy) {
+        return {
+          x: (sx - cam.viewW / 2) / cam.scale + cam.x,
+          y: (sy - cam.viewH * 0.64) / cam.scale
+        };
+      }
+
+      function cycleBait() {
+        if (fishing.phase !== FISH_PHASE.NONE) return;
+        const ownedBaits = BAITS.filter(b => (state.baits[b.id] || 0) > 0);
+        if (ownedBaits.length === 0) {
+          showToast('No bait! Dig at the mud patch or visit the Shop.', 'bg-rose-950/90 border-rose-400/60 text-rose-100');
+          return;
+        }
+        const curIdx = ownedBaits.findIndex(b => b.id === state.selectedBait);
+        const next = ownedBaits[(curIdx + 1) % ownedBaits.length];
+        state.selectedBait = next.id;
+        saveState();
+        updateHUD();
+        showToast(`Equipped ${next.icon} ${next.name} (x${state.baits[next.id]})`);
+      }
+
+      function rollFish(baitId, castPower = 0.5) {
+        const bait = getBait(baitId);
+        const stats = getStats();
+        const entries = [];
+        let sum = 0;
+
+        // Distance-based rarity scaling: mid throw (0.5) = exact baseline (1.0x),
+        // farther throws (> 0.5) boost rarer tiers, shorter throws (< 0.5) favor common fish
+        const distDelta = (castPower - 0.5) * 2; // -1 (closest) .. 0 (mid) .. +1 (farthest)
+        const tierDistFactor = [-0.35, -0.10, 0.35, 0.55, 0.75, 0.95];
+
+        RARITY_ORDER.forEach((r, idx) => {
+          let w = bait.weights[r] || 0;
+          if (w > 0) {
+            const distMult = Math.max(0.15, 1 + distDelta * tierDistFactor[idx]);
+            w *= distMult;
+            if (idx >= 2) w *= stats.luckBoost;
+            entries.push({ r, w });
+            sum += w;
+          }
+        });
+
+        let chosen = 'common';
+        if (sum > 0) {
+          let roll = Math.random() * sum;
+          for (const e of entries) {
+            roll -= e.w;
+            if (roll <= 0) {
+              chosen = e.r;
+              break;
+            }
+          }
+        }
+
+        const pool = FISH_SPECIES.filter(f => f.rarity === chosen);
+        const species = pool[Math.floor(Math.random() * pool.length)] || FISH_SPECIES[0];
+        let weightMult = 0.75 + Math.random() * 0.60;
+        if (Math.random() < 0.12) weightMult += 0.18 + Math.random() * 0.17;
+        const weight = +(species.baseWeight * weightMult).toFixed(1);
+        const value = Math.max(1, Math.round(species.baseValue * (0.82 + (weightMult - 0.75) * 0.68) * stats.sellMult));
+        return { species, weight, weightMult, value };
+      }
+
+      function drawFishGraphic(c, sp, cx, cy, scale = 1) {
+        if (!c || !sp) return;
+        c.save();
+        c.translate(cx, cy);
+        c.scale(scale, scale);
+
+        const rx = sp.shape === 'round' ? 25 : sp.shape === 'chubby' ? 29 : 33;
+        const ry = sp.shape === 'round' ? 19 : sp.shape === 'chubby' ? 17 : 12.5;
+
+        if (sp.rarity === 'epic' || sp.rarity === 'legendary' || sp.rarity === 'mythic') {
+          const glowR = sp.rarity === 'mythic' ? rx + 20 : rx + 14;
+          const g = c.createRadialGradient(0, 0, 5, 0, 0, glowR);
+          g.addColorStop(0, RARITIES[sp.rarity].color + (sp.rarity === 'mythic' ? 'aa' : '66'));
+          g.addColorStop(1, 'rgba(0,0,0,0)');
+          c.fillStyle = g;
+          c.beginPath();
+          c.arc(0, 0, glowR, 0, Math.PI * 2);
+          c.fill();
+        }
+
+        // Tail
+        c.fillStyle = sp.fin;
+        c.beginPath();
+        c.moveTo(-rx + 4, 0);
+        c.lineTo(-rx - 14, -ry * 0.85);
+        c.quadraticCurveTo(-rx - 7, 0, -rx - 14, ry * 0.85);
+        c.closePath();
+        c.fill();
+
+        // Dorsal & pelvic fins
+        c.beginPath();
+        c.moveTo(-rx * 0.35, -ry * 0.78);
+        c.quadraticCurveTo(0, -ry * 1.5, rx * 0.35, -ry * 0.72);
+        c.closePath();
+        c.fill();
+
+        c.beginPath();
+        c.moveTo(-rx * 0.15, ry * 0.72);
+        c.lineTo(-rx * 0.32, ry * 1.25);
+        c.lineTo(rx * 0.14, ry * 0.78);
+        c.closePath();
+        c.fill();
+
+        // Swordfish bill
+        if (sp.pattern === 'sword') {
+          c.strokeStyle = sp.fin;
+          c.lineWidth = 3.2;
+          c.lineCap = 'round';
+          c.beginPath();
+          c.moveTo(rx - 2, -1);
+          c.lineTo(rx + 17, -3);
+          c.stroke();
+        }
+
+        // Body
+        const bg = c.createLinearGradient(0, -ry, 0, ry);
+        bg.addColorStop(0, sp.body);
+        bg.addColorStop(0.62, sp.body);
+        bg.addColorStop(1, sp.belly);
+        c.fillStyle = bg;
+        c.beginPath();
+        c.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
+        c.fill();
+        c.lineWidth = 1.5;
+        c.strokeStyle = 'rgba(15,23,42,0.55)';
+        c.stroke();
+
+        // Clipped patterns
+        c.save();
+        c.beginPath();
+        c.ellipse(0, 0, rx - 1, ry - 1, 0, 0, Math.PI * 2);
+        c.clip();
+        if (sp.pattern === 'stripes') {
+          c.fillStyle = 'rgba(15,23,42,0.25)';
+          for (let sx = -14; sx <= 12; sx += 9) c.fillRect(sx, -ry, 3.5, ry * 1.35);
+        } else if (sp.pattern === 'spots') {
+          c.fillStyle = 'rgba(255,255,255,0.48)';
+          [[-11, -4], [-2, -5], [6, -2], [-5, 3], [3, 4]].forEach(([px, py]) => {
+            c.beginPath(); c.arc(px, py, 2.2, 0, Math.PI * 2); c.fill();
+          });
+        } else if (sp.pattern === 'koi') {
+          c.fillStyle = '#ef4444';
+          c.beginPath(); c.arc(-7, -4, 8.5, 0, Math.PI * 2); c.fill();
+          c.fillStyle = '#f97316';
+          c.beginPath(); c.arc(8, -2, 6.5, 0, Math.PI * 2); c.fill();
+        } else if (sp.pattern === 'midline') {
+          c.fillStyle = 'rgba(15,23,42,0.35)';
+          c.fillRect(-rx, -2, rx * 2, 4.5);
+        } else if (sp.pattern === 'glow') {
+          c.strokeStyle = 'rgba(255,255,255,0.8)';
+          c.lineWidth = 2.2;
+          c.beginPath();
+          c.moveTo(-rx + 6, 0);
+          c.quadraticCurveTo(0, -5, rx - 10, 0);
+          c.stroke();
+        }
+        c.restore();
+
+        if (sp.pattern === 'whisker') {
+          c.strokeStyle = '#cbd5e1';
+          c.lineWidth = 1.5;
+          c.beginPath();
+          c.moveTo(rx - 4, 4); c.quadraticCurveTo(rx + 6, 7, rx + 9, 12);
+          c.moveTo(rx - 3, 2); c.quadraticCurveTo(rx + 7, 3, rx + 11, 6);
+          c.stroke();
+        }
+
+        if (sp.pattern === 'crown') {
+          c.fillStyle = sp.rarity === 'mythic' ? '#e9d5ff' : '#facc15';
+          c.strokeStyle = sp.rarity === 'mythic' ? '#6b21a8' : '#92400e';
+          c.lineWidth = 1.1;
+          c.beginPath();
+          c.moveTo(rx * 0.18, -ry * 0.78);
+          c.lineTo(rx * 0.14, -ry * 1.45);
+          c.lineTo(rx * 0.30, -ry * 1.12);
+          c.lineTo(rx * 0.45, -ry * 1.5);
+          c.lineTo(rx * 0.54, -ry * 0.75);
+          c.closePath();
+          c.fill();
+          c.stroke();
+        }
+
+        // Eye
+        c.fillStyle = '#fff';
+        c.beginPath(); c.arc(rx * 0.52, -ry * 0.2, 4, 0, Math.PI * 2); c.fill();
+        c.fillStyle = '#0f172a';
+        c.beginPath(); c.arc(rx * 0.55, -ry * 0.2, 2.1, 0, Math.PI * 2); c.fill();
+        c.fillStyle = '#fff';
+        c.beginPath(); c.arc(rx * 0.58, -ry * 0.26, 0.85, 0, Math.PI * 2); c.fill();
+        c.restore();
+      }
+
+      /* ==========================================================
+         7. PARTICLES & VISUAL FX
+      ========================================================== */
+      function spawnParticles(x, y, count, color, speed = 85, upBias = 0.7) {
+        for (let i = 0; i < count; i++) {
+          const ang = -Math.PI * (0.1 + Math.random() * 0.8);
+          const spd = speed * (0.4 + Math.random() * 0.8);
+          fx.particles.push({
+            x, y,
+            vx: Math.cos(ang) * spd,
+            vy: Math.sin(ang) * spd * upBias - 20,
+            life: 0.35 + Math.random() * 0.45,
+            maxLife: 0.8,
+            size: 2 + Math.random() * 3,
+            color
+          });
+        }
+      }
+
+      function spawnRipple(x, y, maxR = 26) {
+        fx.ripples.push({ x, y, r: 4, maxR, alpha: 0.85 });
+      }
+
+      /* ==========================================================
+         8. PLATFORMER PHYSICS & WORLD INTERACTIONS
+      ========================================================== */
+      function getFloorY(x) {
+        if (x >= WORLD.dockStartX && x <= WORLD.dockEndX) return WORLD.dockY;
+        return 0;
+      }
+
+      function doJump() {
+        if (fishing.phase !== FISH_PHASE.NONE || modalOpen) return;
+        if (player.onGround) {
+          player.vy = -345;
+          player.onGround = false;
+          spawnParticles(player.x, player.y, 6, '#e2e8f0', 55, 0.45);
+          SFX.jump();
+        }
+      }
+
+      function digForWorm() {
+        if (player.digCooldown > 0) {
+          showToast(`Wait ${Math.ceil(player.digCooldown)}s to dig again`, 'bg-slate-900/90 border-slate-500/60 text-slate-200');
+          return;
+        }
+        player.digCooldown = 3.5;
+        state.baits.worm = (state.baits.worm || 0) + 1;
+        if (totalBaits() === 1) state.selectedBait = 'worm';
+        saveState();
+        updateHUD();
+        spawnParticles(WORLD.dirtPatchX, 0, 14, '#78350f', 95, 0.9);
+        spawnParticles(WORLD.dirtPatchX, -4, 6, '#fb7185', 70, 1.0);
+        SFX.dig();
+        showToast('Found +1 Free Earthworm! 🪱', 'bg-amber-950/90 border-amber-400/60 text-amber-100');
+      }
+
+      function handlePrimaryAction() {
+        SFX.ensure();
+        if (modalOpen) return;
+
+        if (fishing.phase === FISH_PHASE.RESULT) {
+          if (!elMythicOverlay.classList.contains('hidden')) {
+            closeMythicVictory();
+          } else {
+            closeCatchCard();
+          }
+          return;
+        }
+        if (fishing.phase === FISH_PHASE.AIMING) {
+          releaseCast();
+          return;
+        }
+        if (fishing.phase === FISH_PHASE.BITE) {
+          hookFish();
+          return;
+        }
+        if (fishing.phase === FISH_PHASE.WAITING) {
+          fishing.phase = FISH_PHASE.NONE;
+          fishing.rodFlex = 0;
+          showToast('Reeled in early. Bait was used.', 'bg-slate-900/90 border-slate-500/60 text-slate-200');
+          updateActionButton();
+          return;
+        }
+        if (fishing.phase !== FISH_PHASE.NONE) return;
+
+        if (player.interactZone === 'shop') {
+          openShop();
+        } else if (player.interactZone === 'dig') {
+          digForWorm();
+        } else if (player.interactZone === 'log') {
+          openFishLog();
+        } else if (player.interactZone === 'dock') {
+          startAiming();
+        } else {
+          doJump();
+        }
+      }
+
+      function updatePlatformer(dt) {
+        if (player.digCooldown > 0) player.digCooldown = Math.max(0, player.digCooldown - dt);
+
+        if (fishing.phase !== FISH_PHASE.NONE || modalOpen) {
+          player.vx *= Math.pow(0.001, dt);
+          return;
+        }
+
+        const moveSpeed = 235;
+        let dir = 0;
+        if (input.left) dir -= 1;
+        if (input.right) dir += 1;
+
+        if (dir !== 0) {
+          player.facing = dir;
+          player.vx += (dir * moveSpeed - player.vx) * Math.min(1, dt * 14);
+          if (player.onGround) {
+            player.walkCycle += dt * 11;
+            SFX.footstep(player.x >= WORLD.dockStartX);
+          }
+        } else {
+          player.vx *= Math.pow(0.0005, dt);
+          if (Math.abs(player.vx) < 4) player.vx = 0;
+          player.walkCycle = 0;
+        }
+
+        const prevY = player.y;
+        player.x += player.vx * dt;
+
+        if (player.x < WORLD.minX) { player.x = WORLD.minX; player.vx = 0; }
+        if (player.x > WORLD.maxX) { player.x = WORLD.maxX; player.vx = 0; }
+
+        player.vy += 960 * dt;
+        player.y += player.vy * dt;
+
+        const floorY = getFloorY(player.x);
+        if (player.y >= floorY) {
+          if (!player.onGround && player.vy > 140) {
+            spawnParticles(player.x, floorY, 6, player.x >= WORLD.dockStartX ? '#d97706' : '#a7f3d0', 55, 0.35);
+          }
+          player.y = floorY;
+          player.vy = 0;
+          player.onGround = true;
+        } else {
+          if (player.onGround && prevY === 0 && floorY === WORLD.dockY) {
+            player.y = WORLD.dockY;
+          } else {
+            player.onGround = false;
+          }
+        }
+
+        let zone = null;
+        if (Math.abs(player.x - WORLD.shopDoorX) < 62) zone = 'shop';
+        else if (Math.abs(player.x - WORLD.dirtPatchX) < 55) zone = 'dig';
+        else if (Math.abs(player.x - WORLD.trophyBoardX) < 52) zone = 'log';
+        else if (player.x >= WORLD.castZoneX) zone = 'dock';
+
+        if (zone !== player.interactZone) {
+          player.interactZone = zone;
+          updateActionButton();
+        }
+      }
+
+      /* ==========================================================
+         9. FISHING & REBALANCED DIEGETIC CENTER-BALANCE MINIGAME
+      ========================================================== */
+      function startAiming() {
+        ensureValidBait();
+        const baitId = state.selectedBait;
+        if ((state.baits[baitId] || 0) <= 0) {
+          showToast('Out of bait! Walk to the mud patch to dig a free worm!', 'bg-rose-950/90 border-rose-400/60 text-rose-100');
+          return;
+        }
+
+        player.facing = 1;
+        player.vx = 0;
+        fishing.phase = FISH_PHASE.AIMING;
+        fishing.castMeterPos = 6;
+        fishing.castMeterDir = 1;
+        fishing.rodFlex = -0.24;
+        updateActionButton();
+      }
+
+      function releaseCast() {
+        if (fishing.phase !== FISH_PHASE.AIMING) return;
+        ensureValidBait();
+        const baitId = state.selectedBait;
+        if ((state.baits[baitId] || 0) <= 0) {
+          fishing.phase = FISH_PHASE.NONE;
+          updateActionButton();
+          return;
+        }
+
+        // Closest to center (50) = farthest throw (castPower 1.0); edges = shortest (0.0)
+        const distFromCenter = Math.abs(fishing.castMeterPos - 50) / 50;
+        const castPower = Math.max(0, Math.min(1, 1 - distFromCenter));
+        fishing.castPower = castPower;
+
+        // Consume 1 bait IMMEDIATELY (even on missed bite or snapped line)
+        state.baits[baitId] -= 1;
+        fishing.baitUsed = baitId;
+        saveState();
+        updateHUD();
+
+        player.facing = 1;
+        player.vx = 0;
+        fishing.phase = FISH_PHASE.CASTING;
+        fishing.castT = 0;
+        fishing.startBobberX = player.x + 48;
+        // Mid cast (0.5) lands ~1505 (baseline); max cast (1.0) reaches deep water (~1650)
+        fishing.targetBobberX = 1365 + castPower * 285 + (Math.random() * 14 - 7);
+        fishing.bobberX = fishing.startBobberX;
+        fishing.bobberY = player.y - 50;
+        fishing.rodFlex = -0.28 - castPower * 0.16;
+
+        if (castPower >= 0.90) {
+          showToast('🎯 PERFECT DEEP CAST! Rarer fish ahead!', 'bg-purple-950/90 border-purple-400/80 text-purple-100');
+        } else if (castPower >= 0.72) {
+          showToast('🌊 Far Cast! Deeper water!', 'bg-sky-950/90 border-sky-400/70 text-sky-100');
+        } else if (castPower <= 0.25) {
+          showToast('💧 Short cast near the dock', 'bg-slate-900/90 border-slate-500/60 text-slate-200');
+        }
+
+        SFX.cast();
+        updateActionButton();
+      }
+
+      function hookFish() {
+        if (fishing.phase !== FISH_PHASE.BITE || !fishing.hooked) return;
+        SFX.hook();
+
+        const sp = fishing.hooked.species;
+        const rInfo = RARITIES[sp.rarity];
+        const stats = getStats();
+        const tierDeficit = Math.max(0, rInfo.reqRodTier - stats.rod.powerTier);
+        const wDelta = (fishing.hooked.weightMult || 1) - 1;
+        const weightPull = 1 + wDelta * 0.55;
+
+        fishing.phase = FISH_PHASE.REELING;
+        fishing.tierDeficit = tierDeficit;
+        fishing.markerPos = 50;
+        fishing.markerVel = (Math.random() < 0.5 ? -1 : 1) * (14 + sp.diff * 2.2) * weightPull;
+        fishing.driftForce = 0;
+        fishing.targetDrift = (Math.random() < 0.5 ? -1 : 1) * (22 + sp.diff * 4.5) * weightPull;
+        fishing.driftTimer = Math.max(0.32, 0.72 - sp.diff * 0.05);
+        fishing.surgeTimer = Math.max(0.55, 1.35 - sp.diff * 0.11);
+        fishing.progress = sp.rarity === 'mythic' ? 6 : 11;
+        fishing.danger = 0;
+        fishing.shakeAmt = 0;
+
+        const sweetPenalty = Math.max(0.54, 1 - tierDeficit * 0.17);
+        const weightSweetScale = Math.max(0.84, Math.min(1.06, 1 - wDelta * 0.22));
+        fishing.effectiveSweetWidth = Math.max(10, Math.min(36, (rInfo.sweetBase + stats.sweetExtra) * sweetPenalty * weightSweetScale));
+
+        updateActionButton();
+      }
+
+      function updateFishing(dt) {
+        if (fishing.phase === FISH_PHASE.AIMING) {
+          // Move back and forth, accelerating sharply through the middle
+          const centerProximity = Math.max(0, 1 - Math.abs(fishing.castMeterPos - 50) / 50);
+          const speed = 68 + Math.pow(centerProximity, 1.55) * 195;
+          fishing.castMeterPos += fishing.castMeterDir * speed * dt;
+          if (fishing.castMeterPos >= 100) {
+            fishing.castMeterPos = 100;
+            fishing.castMeterDir = -1;
+          } else if (fishing.castMeterPos <= 0) {
+            fishing.castMeterPos = 0;
+            fishing.castMeterDir = 1;
+          }
+          fishing.rodFlex = -0.22 - centerProximity * 0.16;
+        } else if (fishing.phase === FISH_PHASE.CASTING) {
+          fishing.castT += dt * (2.25 - fishing.castPower * 0.35);
+          const t = Math.min(1, fishing.castT);
+          const arcHeight = 72 + fishing.castPower * 68;
+          fishing.bobberX = fishing.startBobberX + (fishing.targetBobberX - fishing.startBobberX) * t;
+          fishing.bobberY = (player.y - 45) * (1 - t) + WORLD.waterY * t - Math.sin(t * Math.PI) * arcHeight;
+          fishing.rodFlex = -0.32 * (1 - t);
+
+          if (t >= 1) {
+            const stats = getStats();
+            fishing.phase = FISH_PHASE.WAITING;
+            fishing.waitTimer = (1.35 + Math.random() * 2.15) * stats.biteSpeed;
+            spawnRipple(fishing.bobberX, WORLD.waterY, 26 + fishing.castPower * 16);
+            spawnParticles(fishing.bobberX, WORLD.waterY, Math.round(8 + fishing.castPower * 8), '#e0f2fe', 85, 0.9);
+            SFX.plop();
+            updateActionButton();
+          }
+        } else if (fishing.phase === FISH_PHASE.WAITING) {
+          fishing.waitTimer -= dt;
+          if (Math.random() < dt * 1.1) spawnRipple(fishing.bobberX, WORLD.waterY, 18);
+          if (fishing.waitTimer <= 0) {
+            fishing.phase = FISH_PHASE.BITE;
+            fishing.biteTimer = 1.9;
+            fishing.hooked = rollFish(fishing.baitUsed, fishing.castPower);
+            spawnRipple(fishing.bobberX, WORLD.waterY, 44);
+            spawnParticles(fishing.bobberX, WORLD.waterY, 18, '#bae6fd', 120, 1.0);
+            SFX.bite();
+            updateActionButton();
+          }
+        } else if (fishing.phase === FISH_PHASE.BITE) {
+          fishing.biteTimer -= dt;
+          fishing.rodFlex = 0.25 + Math.sin(fx.time * 26) * 0.08;
+          if (fishing.biteTimer <= 0) {
+            SFX.snap();
+            openCatchCard({
+              success: false,
+              title: 'Missed the Bite!',
+              subtitle: 'The fish stole your bait and darted away.'
+            });
+          }
+        } else if (fishing.phase === FISH_PHASE.REELING) {
+          updateReelingPhysics(dt);
+        }
+      }
+
+      function updateReelingPhysics(dt) {
+        if (!fishing.hooked) {
+          fishing.phase = FISH_PHASE.NONE;
+          updateActionButton();
+          return;
+        }
+        const sp = fishing.hooked.species;
+        const stats = getStats();
+        const deficit = fishing.tierDeficit;
+        const wDelta = (fishing.hooked.weightMult || 1) - 1;
+
+        // Sharp rod-tier mismatch penalties + individual weight scaling
+        const weightDriftMult = 1 + wDelta * 0.55;
+        const weightSurgeMult = 1 + wDelta * 0.65;
+        const weightDangerMult = 1 + Math.max(0, wDelta * 0.35);
+        const weightReelMult = 1 / (1 + Math.max(-0.18, wDelta * 0.58));
+
+        const driftPenalty = (1 + deficit * 0.36) * weightDriftMult;
+        const surgePenalty = (1 + deficit * 0.40) * weightSurgeMult;
+        const dangerPenalty = (1 + deficit * 0.58) * weightDangerMult;
+        const reelPenalty = (1 / (1 + deficit * 0.34)) * weightReelMult;
+
+        // 1. Unpredictable fish drift (pulls outward toward edges)
+        fishing.driftTimer -= dt;
+        if (fishing.driftTimer <= 0) {
+          const minDrift = sp.rarity === 'mythic' ? 0.32 : sp.rarity === 'legendary' ? 0.42 : 0.52;
+          fishing.driftTimer = Math.max(minDrift, 1.15 - sp.diff * 0.1) + Math.random() * 0.5;
+          const outwardBias = fishing.markerPos >= 50 ? 0.30 : -0.30;
+          const dir = (Math.random() * 2 - 1 + outwardBias) >= 0 ? 1 : -1;
+          const mag = (20 + sp.diff * 16.5) * (0.68 + Math.random() * 0.68) * stats.driftScale * driftPenalty;
+          fishing.targetDrift = dir * mag;
+        }
+
+        // Sudden surges / boss bursts
+        fishing.surgeTimer -= dt;
+        if (fishing.surgeTimer <= 0) {
+          const minSurge = sp.rarity === 'mythic' ? 0.48 : sp.rarity === 'legendary' ? 0.65 : 0.85;
+          fishing.surgeTimer = Math.max(minSurge, 2.25 - sp.diff * 0.22) + Math.random() * 0.85;
+          const sDir = Math.random() < 0.5 ? -1 : 1;
+          fishing.markerVel += sDir * (14 + sp.dart * 10.5) * stats.surgeScale * surgePenalty;
+          spawnParticles(fishing.bobberX, WORLD.waterY, 10, '#e0f2fe', 95, 0.9);
+        }
+
+        const driftAccel = sp.rarity === 'mythic' ? 6.4 : sp.rarity === 'legendary' ? 5.4 : 4.5;
+        fishing.driftForce += (fishing.targetDrift - fishing.driftForce) * Math.min(1, dt * driftAccel);
+
+        // 2. Responsive Left/Right steering (Keyboard + Touch + Mouse L/R Click)
+        let steer = 0;
+        const force = 126 * stats.steerForce;
+        if (input.left || input.mouseLeft) steer -= force;
+        if (input.right || input.mouseRight) steer += force;
+
+        fishing.markerVel += (fishing.driftForce + steer) * dt;
+        fishing.markerVel *= Math.pow(0.14, dt);
+        fishing.markerPos += fishing.markerVel * dt;
+
+        // Clamp marker within 1..99
+        let atEdge = false;
+        if (fishing.markerPos <= 1) {
+          fishing.markerPos = 1;
+          if (fishing.markerVel < 0) fishing.markerVel = 0;
+          atEdge = true;
+        } else if (fishing.markerPos >= 99) {
+          fishing.markerPos = 99;
+          if (fishing.markerVel > 0) fishing.markerVel = 0;
+          atEdge = true;
+        }
+
+        // 3. Evaluate Zones (Green Center, Yellow Mid, Red Snap Edges)
+        const sweetHalf = fishing.effectiveSweetWidth / 2;
+        const inSweet = Math.abs(fishing.markerPos - 50) <= sweetHalf;
+        const inRed = fishing.markerPos <= 14 || fishing.markerPos >= 86;
+        fishing.inSweet = inSweet;
+        fishing.inRed = inRed;
+
+        // Scale required reel time smoothly so Mythic feels like a real boss battle
+        const tierReelDiv = sp.rarity === 'mythic' ? 2.55 : sp.rarity === 'legendary' ? 1.95 : sp.rarity === 'epic' ? 1.48 : 1 + (sp.diff - 1) * 0.16;
+        const baseRate = (24.0 / tierReelDiv) * reelPenalty;
+
+        if (inSweet) {
+          fishing.progress += baseRate * stats.reelSpeed * stats.sweetBonus * dt;
+          fishing.danger = Math.max(0, fishing.danger - 24 * dt);
+          fishing.shakeAmt = Math.max(0, fishing.shakeAmt - 20 * dt);
+          SFX.reelClick();
+        } else if (!inRed) {
+          fishing.progress += (baseRate * 0.22 * stats.yellowMult) * stats.reelSpeed * dt;
+          fishing.danger = Math.max(0, fishing.danger - 9 * dt);
+          fishing.shakeAmt = Math.max(0, fishing.shakeAmt - 18 * dt);
+        } else {
+          const dangerGain = ((atEdge ? 92 : 34) * dangerPenalty) / stats.edgeGrace;
+          fishing.danger += dangerGain * dt;
+          fishing.shakeAmt = Math.min(7, 2.8 + (fishing.danger / 100) * 4.5);
+          SFX.tensionHum();
+        }
+
+        // Visually reel bobber closer to dock
+        const desiredBobberX = fishing.targetBobberX - (fishing.progress / 100) * (fishing.targetBobberX - (WORLD.dockEndX + 26));
+        fishing.bobberX += (desiredBobberX - fishing.bobberX) * Math.min(1, dt * 6);
+        fishing.rodFlex = 0.52 + Math.sin(fx.time * 18) * 0.1 + (inRed ? 0.28 : 0) + (deficit > 0 ? 0.14 : 0);
+
+        if (Math.random() < dt * 8) {
+          spawnRipple(fishing.bobberX, WORLD.waterY, 20);
+          spawnParticles(fishing.bobberX, WORLD.waterY, 2, '#bae6fd', 60, 0.8);
+        }
+
+        if (fishing.progress >= 100) {
+          completeCatch();
+        } else if (fishing.danger >= 100) {
+          SFX.snap();
+          openCatchCard({
+            success: false,
+            title: 'Line Snapped!',
+            subtitle: 'The fish broke free! Stronger rods and upgrades help tame tougher fighters.'
+          });
+        }
+      }
+
+      function completeCatch() {
+        const { species, weight, weightMult, value } = fishing.hooked;
+        const stats = getStats();
+
+        state.money += value;
+        state.totalEarned = (state.totalEarned || 0) + value;
+        state.totalCaught += 1;
+
+        const prev = state.fishLog[species.id];
+        const isNew = !prev;
+        const isRecord = !isNew && weight > prev.maxWeight;
+        state.fishLog[species.id] = {
+          count: (prev ? prev.count : 0) + 1,
+          maxWeight: prev ? Math.max(prev.maxWeight, weight) : weight
+        };
+
+        let savedBait = false;
+        if (stats.baitSaveChance > 0 && fishing.baitUsed && Math.random() < stats.baitSaveChance) {
+          state.baits[fishing.baitUsed] = (state.baits[fishing.baitUsed] || 0) + 1;
+          savedBait = true;
+        }
+
+        // Celebratory leaping fish + rarity-matched splash
+        fx.leapingFish = { species, t: 0, sx: fishing.bobberX, sy: WORLD.waterY };
+        const rColor = RARITIES[species.rarity].color;
+
+        const isFirstMythicVictory = species.rarity === 'mythic' && !state.mythicVictoryShown;
+
+        if (species.rarity === 'mythic') {
+          spawnParticles(fishing.bobberX, WORLD.waterY, 36, '#a855f7', 175, 1.35);
+          spawnParticles(fishing.bobberX, WORLD.waterY, 26, '#facc15', 155, 1.25);
+          spawnParticles(player.x, player.y - 50, 28, '#e9d5ff', 135, 1.2);
+        } else if (species.rarity === 'legendary') {
+          spawnParticles(fishing.bobberX, WORLD.waterY, 24, '#f1c40f', 140, 1.15);
+          spawnParticles(fishing.bobberX, WORLD.waterY, 12, '#fef08a', 115, 1.05);
+        } else {
+          spawnParticles(fishing.bobberX, WORLD.waterY, 18, rColor, 125, 1.05);
+        }
+
+        if (isFirstMythicVictory) {
+          state.mythicVictoryShown = true;
+          SFX.mythicVictoryFanfare();
+        } else {
+          SFX.catchFanfare(species.rarity);
+        }
+
+        ensureValidBait();
+        saveState();
+        updateHUD();
+
+        if (isFirstMythicVictory) {
+          openMythicVictory({ species, weight, value, savedBait });
+        } else {
+          openCatchCard({ success: true, species, weight, weightMult, value, isNew, isRecord, savedBait });
+        }
+      }
+
+      /* ---------------- GRAND MYTHIC VICTORY SEQUENCE ---------------- */
+      function openMythicVictory(data) {
+        fishing.phase = FISH_PHASE.RESULT;
+        fishing.rodFlex = 0;
+        clearInputs();
+        updateActionButton();
+
+        const speciesFound = Object.keys(state.fishLog).length;
+        const rodsOwned = state.rods.length;
+
+        elMythicCard.innerHTML = `
+          <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-purple-500/30 border border-purple-300/70 text-purple-100 text-[11px] font-extrabold tracking-widest uppercase mb-2">
+            <span>✦</span><span>THE END OF THE ABYSS</span><span>✦</span>
+          </div>
+          <h2 class="font-display font-bold text-3xl sm:text-4xl text-transparent bg-clip-text bg-gradient-to-r from-amber-200 via-purple-200 to-amber-300 mythic-glow leading-tight">
+            THE MYTHIC CATCH
+          </h2>
+          <p class="font-display font-semibold text-sm sm:text-base text-purple-200 tracking-wide uppercase mb-3">
+            You Conquered the Lake!
+          </p>
+
+          <div class="mx-auto w-44 h-28 rounded-2xl border-2 border-purple-300/80 bg-purple-950/65 shadow-[0_0_32px_rgba(168,85,247,0.65)] flex items-center justify-center mb-2">
+            <canvas id="victoryFishCanvas" width="176" height="112"></canvas>
+          </div>
+          <div class="font-display font-bold text-xl text-white">${data.species.name}</div>
+          <div class="text-xs text-amber-300 font-extrabold mb-3">${data.weight} lb • +$${data.value.toLocaleString()}</div>
+
+          <div class="grid grid-cols-2 gap-2 mb-3 text-left">
+            <div class="bg-slate-950/65 border border-purple-400/30 rounded-xl px-3 py-2">
+              <div class="text-[10px] uppercase font-bold text-purple-300">Total Fish Caught</div>
+              <div class="font-display font-bold text-lg text-white">${state.totalCaught.toLocaleString()}</div>
+            </div>
+            <div class="bg-slate-950/65 border border-amber-400/35 rounded-xl px-3 py-2">
+              <div class="text-[10px] uppercase font-bold text-amber-300">Total Coins Earned</div>
+              <div class="font-display font-bold text-lg text-amber-200">$${(state.totalEarned || state.money).toLocaleString()}</div>
+            </div>
+            <div class="bg-slate-950/65 border border-sky-400/30 rounded-xl px-3 py-2">
+              <div class="text-[10px] uppercase font-bold text-sky-300">Rods Unlocked</div>
+              <div class="font-display font-bold text-lg text-sky-100">${rodsOwned} / ${RODS.length}</div>
+            </div>
+            <div class="bg-slate-950/65 border border-emerald-400/30 rounded-xl px-3 py-2">
+              <div class="text-[10px] uppercase font-bold text-emerald-300">Fish Log</div>
+              <div class="font-display font-bold text-lg text-emerald-200">${speciesFound} / ${FISH_SPECIES.length}</div>
+            </div>
+          </div>
+
+          <div class="rounded-2xl bg-gradient-to-r from-amber-500/20 via-purple-500/25 to-amber-500/20 border border-amber-300/60 px-3 py-2 mb-4 flex items-center justify-center gap-2 text-xs sm:text-sm font-extrabold text-amber-200">
+            <span class="text-lg">👑</span>
+            <span>Permanent Mythic Angler Crown Unlocked!</span>
+          </div>
+
+          <button id="btnContinueAfterVictory" class="btn-ui w-full bg-gradient-to-b from-amber-400 to-amber-500 text-slate-950 font-display font-bold text-lg py-3 rounded-2xl shadow-[0_0_24px_rgba(250,204,21,0.45)]">
+            Continue Fishing
+          </button>
+        `;
+
+        const vc = document.getElementById('victoryFishCanvas');
+        if (vc) drawFishGraphic(vc.getContext('2d'), data.species, 88, 56, 1.55);
+
+        elMythicOverlay.classList.remove('hidden');
+        const btnCont = document.getElementById('btnContinueAfterVictory');
+        if (btnCont) btnCont.addEventListener('click', closeMythicVictory);
+      }
+
+      function closeMythicVictory() {
+        elMythicOverlay.classList.add('hidden');
+        fishing.phase = FISH_PHASE.NONE;
+        fishing.hooked = null;
+        ensureValidBait();
+        updateHUD();
+        updateActionButton();
+        showToast('👑 Wearing the Mythic Angler Crown! Keep hunting for 100% Fish Log!', 'bg-purple-950/95 border-amber-400 text-amber-100');
+      }
+
+      /* ---------------- STANDARD CATCH / ESCAPE CARD ---------------- */
+      function openCatchCard(data) {
+        fishing.phase = FISH_PHASE.RESULT;
+        fishing.rodFlex = 0;
+        clearInputs();
+        updateActionButton();
+
+        if (data.success) {
+          const r = RARITIES[data.species.rarity];
+          const isMythic = data.species.rarity === 'mythic';
+          const isLegendary = data.species.rarity === 'legendary';
+          const frameStyle = isMythic
+            ? 'border-[#a855f7]/90 shadow-[0_0_26px_rgba(168,85,247,0.6)] bg-purple-950/60'
+            : isLegendary
+              ? 'border-[#f1c40f]/90 shadow-[0_0_20px_rgba(241,196,15,0.45)] bg-amber-950/45'
+              : 'border-white/15 bg-slate-900/75';
+
+          elCatchBody.innerHTML = `
+            <div class="flex flex-wrap justify-center gap-1.5 mb-1">
+              <span class="px-2.5 py-0.5 rounded-full text-[11px] font-extrabold uppercase border ${r.bg} ${r.border} ${r.text}">${r.label}</span>
+              ${data.isNew ? '<span class="px-2 py-0.5 rounded-full text-[11px] font-extrabold bg-amber-400 text-slate-950">✨ NEW TYPE!</span>' : ''}
+              ${data.isRecord ? '<span class="px-2 py-0.5 rounded-full text-[11px] font-extrabold bg-emerald-400 text-slate-950">🏆 WEIGHT RECORD!</span>' : ''}
+            </div>
+            <h3 class="font-display font-bold text-2xl ${isMythic ? 'text-purple-200' : isLegendary ? 'text-amber-200' : 'text-white'} mb-2">${data.species.name}</h3>
+            <div class="mx-auto w-36 h-24 rounded-2xl border flex items-center justify-center mb-3 ${frameStyle}">
+              <canvas id="catchFishCanvas" width="144" height="96"></canvas>
+            </div>
+            <div class="grid grid-cols-2 gap-2 mb-3">
+              <div class="bg-slate-900/70 rounded-xl py-1.5 px-2 border border-white/10">
+                <div class="text-[10px] text-slate-400 uppercase font-bold">Weight</div>
+                <div class="font-display font-bold text-sky-200 text-lg">${data.weight} lb</div>
+              </div>
+              <div class="bg-slate-900/70 rounded-xl py-1.5 px-2 border border-amber-400/35">
+                <div class="text-[10px] text-slate-400 uppercase font-bold">Earned</div>
+                <div class="font-display font-bold text-amber-300 text-lg">+$${data.value}</div>
+              </div>
+            </div>
+            ${data.savedBait ? '<div class="text-xs font-bold text-emerald-300 bg-emerald-950/70 border border-emerald-400/40 rounded-xl py-1 px-2 mb-3">🪝 Gilded Hook saved your bait!</div>' : ''}
+            <button id="btnCatchOk" class="btn-ui w-full bg-gradient-to-b from-emerald-500 to-emerald-600 text-white font-display font-bold text-lg py-2.5 rounded-2xl">
+              Nice Catch!
+            </button>
+          `;
+          const fc = document.getElementById('catchFishCanvas');
+          const fishScale = Math.max(1.08, Math.min(1.56, 1.28 + ((data.weightMult || 1) - 1) * 0.42));
+          if (fc) drawFishGraphic(fc.getContext('2d'), data.species, 72, 48, fishScale);
+        } else {
+          elCatchBody.innerHTML = `
+            <div class="text-4xl mb-1.5">💦</div>
+            <h3 class="font-display font-bold text-2xl text-rose-300 mb-1">${data.title}</h3>
+            <p class="text-sm text-slate-200 mb-4">${data.subtitle}</p>
+            <button id="btnCatchOk" class="btn-ui w-full bg-gradient-to-b from-sky-500 to-blue-600 text-white font-display font-bold text-lg py-2.5 rounded-2xl">
+              Keep Fishing
+            </button>
+          `;
+        }
+
+        elCatchOverlay.classList.remove('hidden');
+        const okBtn = document.getElementById('btnCatchOk');
+        if (okBtn) okBtn.addEventListener('click', closeCatchCard);
+      }
+
+      function closeCatchCard() {
+        elCatchOverlay.classList.add('hidden');
+        fishing.phase = FISH_PHASE.NONE;
+        fishing.hooked = null;
+        ensureValidBait();
+        updateHUD();
+        updateActionButton();
+      }
+
+      /* ==========================================================
+         10. CAMERA & RESPONSIVE FULL-BLEED CANVAS RENDERER
+      ========================================================== */
+      function resizeCanvas() {
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const w = window.innerWidth;
+        const h = window.innerHeight;
+        canvas.width = Math.round(w * dpr);
+        canvas.height = Math.round(h * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        cam.viewW = w;
+        cam.viewH = h;
+        // Cozy zoomed-in platformer framing on both PC and Mobile
+        const maxScaleV = (h * 0.64 - 44) / 225;
+        const maxScaleH = w / 350;
+        cam.scale = Math.max(0.78, Math.min(2.05, maxScaleV, maxScaleH));
+      }
+
+      function updateCamera(dt) {
+        let focusX = player.x;
+        if (fishing.phase === FISH_PHASE.AIMING) {
+          focusX = player.x + 85;
+        } else if (fishing.phase !== FISH_PHASE.NONE) {
+          focusX = Math.max(player.x + 115, (player.x + fishing.bobberX) * 0.5 + 15);
+        }
+        cam.targetX = focusX;
+        cam.x += (cam.targetX - cam.x) * Math.min(1, dt * 5.2);
+      }
+
+      function drawDiegeticPrompt(wx, wy, text, accent = '#fbbf24') {
+        const bob = Math.sin(fx.time * 4.5) * 4;
+        const y = wy + bob;
+        ctx.save();
+        ctx.font = '700 12px Fredoka, sans-serif';
+        const padX = 12;
+        const bw = ctx.measureText(text).width + padX * 2;
+        const bh = 26;
+
+        ctx.fillStyle = 'rgba(11, 23, 38, 0.88)';
+        ctx.strokeStyle = accent;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.roundRect(wx - bw / 2, y - bh / 2, bw, bh, 13);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = accent;
+        ctx.beginPath();
+        ctx.moveTo(wx - 5, y + bh / 2);
+        ctx.lineTo(wx + 5, y + bh / 2);
+        ctx.lineTo(wx, y + bh / 2 + 6);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.fillStyle = '#ffffff';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(text, wx, y + 0.5);
+        ctx.restore();
+      }
+
+      function drawDiegeticCastMeter() {
+        const cx = player.x + 52;
+        const cy = player.y - 122;
+        const barW = 210;
+        const barH = 22;
+        const left = cx - barW / 2;
+        const top = cy - barH / 2;
+
+        const prox = Math.max(0, 1 - Math.abs(fishing.castMeterPos - 50) / 50);
+        const zoneLabel = prox >= 0.88 ? '🎯 DEEP WATER (RARER!)' : prox >= 0.62 ? '🌊 FAR CAST' : prox >= 0.35 ? '⚓ MID LAKE' : '💧 SHALLOW';
+        const zoneColor = prox >= 0.88 ? '#e9d5ff' : prox >= 0.62 ? '#7dd3fc' : prox >= 0.35 ? '#6ee7b7' : '#cbd5e1';
+
+        ctx.save();
+
+        // Floating glass card
+        ctx.fillStyle = 'rgba(10, 22, 36, 0.86)';
+        ctx.strokeStyle = prox >= 0.88 ? '#c084fc' : 'rgba(255, 255, 255, 0.32)';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.roundRect(left - 14, top - 28, barW + 28, barH + 50, 14);
+        ctx.fill();
+        ctx.stroke();
+
+        // Top prompt
+        ctx.font = '700 11px Fredoka, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillStyle = '#fde68a';
+        const hint = inputMode === 'pc' ? 'STOP AT CENTER TO THROW FAR! [SPACE / CLICK]' : 'TAP THROW NEAR CENTER!';
+        ctx.fillText(hint, cx, top - 11);
+
+        // Symmetric distance gradient bar (Shallow edges -> Mid -> Deep Rare center)
+        ctx.save();
+        ctx.beginPath();
+        ctx.roundRect(left, top, barW, barH, 9);
+        ctx.clip();
+
+        const grad = ctx.createLinearGradient(left, top, left + barW, top);
+        grad.addColorStop(0.00, '#475569');
+        grad.addColorStop(0.25, '#0ea5e9');
+        grad.addColorStop(0.42, '#10b981');
+        grad.addColorStop(0.50, '#a855f7');
+        grad.addColorStop(0.58, '#10b981');
+        grad.addColorStop(0.75, '#0ea5e9');
+        grad.addColorStop(1.00, '#475569');
+        ctx.fillStyle = grad;
+        ctx.fillRect(left, top, barW, barH);
+
+        // Bright bullseye center band
+        ctx.fillStyle = 'rgba(250, 204, 21, 0.55)';
+        ctx.fillRect(cx - 8, top, 16, barH);
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(cx - 1, top, 2, barH);
+        ctx.restore();
+
+        // Bar outline
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.55)';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.roundRect(left, top, barW, barH, 9);
+        ctx.stroke();
+
+        // Fast-moving cast needle
+        const mx = left + (fishing.castMeterPos / 100) * barW;
+        ctx.fillStyle = '#ffffff';
+        ctx.strokeStyle = '#0f172a';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.roundRect(mx - 4.5, top - 4, 9, barH + 8, 4);
+        ctx.fill();
+        ctx.stroke();
+
+        // Bottom live distance indicator
+        ctx.font = '700 10.5px Nunito, sans-serif';
+        ctx.fillStyle = zoneColor;
+        ctx.fillText(zoneLabel, cx, top + barH + 14);
+
+        ctx.restore();
+      }
+
+      function drawDiegeticReelingMeter() {
+        const shakeX = fishing.shakeAmt > 0 ? (Math.random() * 2 - 1) * fishing.shakeAmt : 0;
+        const shakeY = fishing.shakeAmt > 0 ? (Math.random() * 2 - 1) * fishing.shakeAmt * 0.6 : 0;
+
+        const cx = (player.x + fishing.bobberX) * 0.52 + 25 + shakeX;
+        const cy = -132 + shakeY;
+
+        const barW = 240;
+        const barH = 28;
+        const left = cx - barW / 2;
+        const top = cy - barH / 2;
+
+        ctx.save();
+
+        // Floating dark card behind meter & progress ring
+        ctx.fillStyle = 'rgba(10, 22, 36, 0.82)';
+        ctx.strokeStyle = fishing.inRed ? '#fb7185' : 'rgba(255, 255, 255, 0.26)';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.roundRect(left - 14, top - 28, barW + 74, barH + 50, 16);
+        ctx.fill();
+        ctx.stroke();
+
+        // Drift guidance text
+        ctx.font = '700 11px Nunito, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillStyle = fishing.inRed ? '#fda4af' : fishing.inSweet ? '#6ee7b7' : '#fde68a';
+        const isPC = inputMode === 'pc';
+        const driftTxt = fishing.inRed
+          ? '⚠ DANGER! STEER TO CENTER!'
+          : fishing.driftForce > 6
+            ? (isPC ? 'DRIFTING RIGHT ➔  (HOLD A / ◀)' : 'DRIFTING RIGHT ➔  (HOLD ◀)')
+            : fishing.driftForce < -6
+              ? (isPC ? '⬅ DRIFTING LEFT  (HOLD D / ▶)' : '⬅ DRIFTING LEFT  (HOLD ▶)')
+              : '✓ HOLD IN GREEN CENTER!';
+        ctx.fillText(driftTxt, cx, top - 11);
+
+        // Bar zones
+        ctx.save();
+        ctx.beginPath();
+        ctx.roundRect(left, top, barW, barH, 10);
+        ctx.clip();
+
+        ctx.fillStyle = 'rgba(251, 191, 36, 0.38)';
+        ctx.fillRect(left, top, barW, barH);
+
+        const redW = barW * 0.14;
+        ctx.fillStyle = 'rgba(239, 68, 68, 0.84)';
+        ctx.fillRect(left, top, redW, barH);
+        ctx.fillRect(left + barW - redW, top, redW, barH);
+
+        const sweetW = barW * (fishing.effectiveSweetWidth / 100);
+        ctx.fillStyle = 'rgba(16, 185, 129, 0.82)';
+        ctx.fillRect(cx - sweetW / 2, top, sweetW, barH);
+
+        ctx.fillStyle = '#a7f3d0';
+        ctx.fillRect(cx - sweetW / 2, top, 2, barH);
+        ctx.fillRect(cx + sweetW / 2 - 2, top, 2, barH);
+
+        ctx.fillStyle = 'rgba(255,255,255,0.45)';
+        ctx.fillRect(cx - 1, top, 2, barH);
+        ctx.restore();
+
+        ctx.strokeStyle = 'rgba(255,255,255,0.52)';
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.roundRect(left, top, barW, barH, 10);
+        ctx.stroke();
+
+        // Moving Marker Pill
+        const mx = left + (fishing.markerPos / 100) * barW;
+        ctx.fillStyle = '#ffffff';
+        ctx.strokeStyle = '#0f172a';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.roundRect(mx - 6, top - 4, 12, barH + 8, 5);
+        ctx.fill();
+        ctx.stroke();
+
+        // Tension danger bar
+        const dBarY = top + barH + 8;
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
+        ctx.beginPath(); ctx.roundRect(left, dBarY, barW, 6, 3); ctx.fill();
+        if (fishing.danger > 0.5) {
+          ctx.fillStyle = fishing.danger > 65 ? '#f43f5e' : '#fb923c';
+          ctx.beginPath(); ctx.roundRect(left, dBarY, barW * Math.min(1, fishing.danger / 100), 6, 3); ctx.fill();
+        }
+
+        // Circular Reel Progress Ring
+        const ringX = left + barW + 30;
+        const ringY = cy + 2;
+        const ringR = 20;
+
+        ctx.strokeStyle = 'rgba(255,255,255,0.18)';
+        ctx.lineWidth = 5;
+        ctx.beginPath(); ctx.arc(ringX, ringY, ringR, 0, Math.PI * 2); ctx.stroke();
+
+        const progFrac = Math.max(0, Math.min(1, fishing.progress / 100));
+        ctx.strokeStyle = '#34d399';
+        ctx.lineWidth = 5;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.arc(ringX, ringY, ringR, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * progFrac);
+        ctx.stroke();
+
+        ctx.font = '700 11px Fredoka, sans-serif';
+        ctx.fillStyle = '#ffffff';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(`${Math.round(fishing.progress)}%`, ringX, ringY + 0.5);
+
+        ctx.restore();
+      }
+
+      function drawWorld() {
+        const w = cam.viewW;
+        const h = cam.viewH;
+        const groundScreenY = h * 0.64;
+
+        // 1. Sky Gradient
+        const sky = ctx.createLinearGradient(0, 0, 0, groundScreenY + 40);
+        sky.addColorStop(0, '#16537e');
+        sky.addColorStop(0.52, '#4ba3c3');
+        sky.addColorStop(0.84, '#f4a261');
+        sky.addColorStop(1, '#ffd166');
+        ctx.fillStyle = sky;
+        ctx.fillRect(0, 0, w, h);
+
+        // Warm Sun
+        const sunX = w * 0.78 - (cam.x - 640) * 0.04;
+        const sunY = groundScreenY * 0.34;
+        const sg = ctx.createRadialGradient(sunX, sunY, 10, sunX, sunY, 110);
+        sg.addColorStop(0, 'rgba(255, 248, 210, 0.96)');
+        sg.addColorStop(0.35, 'rgba(255, 214, 112, 0.42)');
+        sg.addColorStop(1, 'rgba(255, 214, 112, 0)');
+        ctx.fillStyle = sg;
+        ctx.beginPath(); ctx.arc(sunX, sunY, 110, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#fff9db';
+        ctx.beginPath(); ctx.arc(sunX, sunY, 26, 0, Math.PI * 2); ctx.fill();
+
+        // 2. Parallax Distant Mountains
+        ctx.save();
+        ctx.translate(w / 2, groundScreenY);
+        ctx.scale(cam.scale, cam.scale);
+
+        ctx.fillStyle = '#1d4e6e';
+        const mShift = -cam.x * 0.22;
+        ctx.beginPath();
+        ctx.moveTo(-1200, 30);
+        for (let mx = -1000; mx <= 2000; mx += 260) {
+          ctx.lineTo(mx + mShift, -110 - (Math.abs(mx * 17) % 55));
+          ctx.lineTo(mx + 130 + mShift, -35);
+        }
+        ctx.lineTo(2200, 30);
+        ctx.closePath();
+        ctx.fill();
+
+        // 3. Parallax Midground Hills & Pines
+        const hShift = -cam.x * 0.52;
+        ctx.fillStyle = '#216869';
+        ctx.beginPath();
+        ctx.moveTo(-1200, 40);
+        for (let hx = -800; hx <= 1800; hx += 300) {
+          ctx.quadraticCurveTo(hx + 150 + hShift, -68, hx + 300 + hShift, -12);
+        }
+        ctx.lineTo(2000, 40);
+        ctx.closePath();
+        ctx.fill();
+
+        [-120, 80, 290, 460, 680, 860].forEach((tx, idx) => {
+          const px = tx + hShift;
+          const sway = Math.sin(fx.time * 1.6 + idx) * 2.5;
+          ctx.fillStyle = '#144544';
+          ctx.beginPath();
+          ctx.moveTo(px + sway, -95);
+          ctx.lineTo(px - 22, -22);
+          ctx.lineTo(px + 22, -22);
+          ctx.closePath();
+          ctx.fill();
+        });
+
+        // 4. WORLD SPACE TRANSFORM
+        ctx.translate(-cam.x, 0);
+
+        // Drifting Clouds
+        ctx.fillStyle = 'rgba(255, 250, 240, 0.65)';
+        for (const cl of fx.clouds) {
+          ctx.beginPath();
+          ctx.arc(cl.x, cl.y, 24 * cl.s, 0, Math.PI * 2);
+          ctx.arc(cl.x + 22 * cl.s, cl.y - 7 * cl.s, 28 * cl.s, 0, Math.PI * 2);
+          ctx.arc(cl.x + 48 * cl.s, cl.y, 21 * cl.s, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // 5. LAKE WATER
+        const waterLeft = WORLD.waterX - 30;
+        const waterGrad = ctx.createLinearGradient(0, WORLD.waterY, 0, 290);
+        waterGrad.addColorStop(0, '#1e81a0');
+        waterGrad.addColorStop(0.28, '#135474');
+        waterGrad.addColorStop(1, '#071e30');
+        ctx.fillStyle = waterGrad;
+        ctx.fillRect(waterLeft, WORLD.waterY, 1500, 360);
+
+        // Underwater Fish Silhouettes
+        ctx.fillStyle = 'rgba(4, 20, 35, 0.34)';
+        for (const af of fx.ambientFish) {
+          ctx.save();
+          ctx.translate(af.x, af.y + Math.sin(fx.time * 2 + af.x * 0.02) * 4);
+          if (af.vx < 0) ctx.scale(-1, 1);
+          ctx.beginPath();
+          ctx.ellipse(0, 0, af.size, af.size * 0.44, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.beginPath();
+          ctx.moveTo(-af.size + 2, 0);
+          ctx.lineTo(-af.size - 8, -af.size * 0.45);
+          ctx.lineTo(-af.size - 8, af.size * 0.45);
+          ctx.closePath();
+          ctx.fill();
+          ctx.restore();
+        }
+
+        // Animated Water Surface Wave Crest
+        ctx.strokeStyle = 'rgba(224, 242, 254, 0.45)';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        for (let wx = waterLeft; wx <= 2200; wx += 20) {
+          const wy = WORLD.waterY + Math.sin(wx * 0.035 + fx.time * 3.2) * 2.8;
+          if (wx === waterLeft) ctx.moveTo(wx, wy);
+          else ctx.lineTo(wx, wy);
+        }
+        ctx.stroke();
+
+        // 6. GRASSY SHORELINE GROUND
+        ctx.fillStyle = '#5c3d2e';
+        ctx.beginPath();
+        ctx.moveTo(-400, 0);
+        ctx.lineTo(WORLD.waterX, 0);
+        ctx.lineTo(WORLD.waterX + 55, 260);
+        ctx.lineTo(-400, 260);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.fillStyle = '#2d936c';
+        ctx.beginPath();
+        ctx.roundRect(-400, -3, WORLD.waterX + 402, 18, 6);
+        ctx.fill();
+        ctx.fillStyle = '#52b788';
+        ctx.fillRect(-400, -3, WORLD.waterX + 398, 5);
+
+        // 7. WORLD LANDMARKS
+        drawTackleShop(WORLD.shopDoorX, 0);
+        drawMudPatch(WORLD.dirtPatchX, 0);
+        drawTrophyBoard(WORLD.trophyBoardX, 0);
+        drawWoodenDock();
+
+        // 8. Water Ripples
+        for (const rp of fx.ripples) {
+          ctx.strokeStyle = `rgba(224, 242, 254, ${Math.max(0, rp.alpha)})`;
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.ellipse(rp.x, rp.y, rp.r, rp.r * 0.3, 0, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+
+        // 9. PLAYABLE FISHERMAN CHARACTER
+        drawPlayer();
+
+        // 10. FISHING LINE & BOBBER
+        if (fishing.phase !== FISH_PHASE.NONE && fishing.phase !== FISH_PHASE.AIMING && fishing.phase !== FISH_PHASE.RESULT) {
+          drawFishingLineAndBobber();
+        }
+
+        // 11. LEAPING CATCH FISH CELEBRATION
+        if (fx.leapingFish) {
+          const lf = fx.leapingFish;
+          const t = lf.t;
+          const ex = player.x + 28;
+          const ey = player.y - 36;
+          const lx = lf.sx + (ex - lf.sx) * t;
+          const ly = lf.sy + (ey - lf.sy) * t - Math.sin(t * Math.PI) * 145;
+          drawFishGraphic(ctx, lf.species, lx, ly, 0.95);
+        }
+
+        // 12. PARTICLES
+        for (const p of fx.particles) {
+          ctx.fillStyle = p.color;
+          ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.globalAlpha = 1;
+
+        // 13. DIEGETIC IN-WORLD PROMPTS & REELING METER
+        const isPC = inputMode === 'pc';
+        if (fishing.phase === FISH_PHASE.NONE && !modalOpen) {
+          if (player.interactZone === 'shop') {
+            drawDiegeticPrompt(WORLD.shopDoorX, -148, isPC ? '🛖 [E] TACKLE SHOP' : '🛖 ENTER SHOP', '#fbbf24');
+          } else if (player.interactZone === 'dig') {
+            const label = player.digCooldown > 0
+              ? `⏳ DIG (${Math.ceil(player.digCooldown)}s)`
+              : (isPC ? '🪏 [E] DIG WORMS' : '🪏 DIG FREE WORM');
+            drawDiegeticPrompt(WORLD.dirtPatchX, -68, label, '#34d399');
+          } else if (player.interactZone === 'log') {
+            drawDiegeticPrompt(WORLD.trophyBoardX, -104, isPC ? '📖 [E] FISH LOG' : '📖 VIEW FISH LOG', '#38bdf8');
+          } else if (player.interactZone === 'dock') {
+            const b = getBait(state.selectedBait);
+            const qty = state.baits[b.id] || 0;
+            const txt = qty > 0
+              ? (isPC ? `🎣 [E / SPACE] CAST ${b.icon} (${qty})` : `🎣 CAST ${b.icon} (${qty})`)
+              : '⚠ NO BAIT — DIG OR SHOP';
+            drawDiegeticPrompt(player.x + 15, player.y - 88, txt, qty > 0 ? '#34d399' : '#fb7185');
+          }
+        } else if (fishing.phase === FISH_PHASE.AIMING) {
+          drawDiegeticCastMeter();
+        } else if (fishing.phase === FISH_PHASE.BITE) {
+          drawDiegeticPrompt(fishing.bobberX, WORLD.waterY - 46, isPC ? '❗ BITE! [SPACE / CLICK]' : '❗ BITE! TAP HOOK!', '#f43f5e');
+        } else if (fishing.phase === FISH_PHASE.REELING) {
+          drawDiegeticReelingMeter();
+        }
+
+        ctx.restore();
+      }
+
+      function drawTackleShop(cx, gy) {
+        ctx.save();
+        ctx.translate(cx, gy);
+
+        ctx.fillStyle = '#7c2d12';
+        ctx.fillRect(46, -150, 20, 44);
+        for (const s of fx.smoke) {
+          ctx.fillStyle = `rgba(255, 255, 255, ${s.alpha})`;
+          ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2); ctx.fill();
+        }
+
+        ctx.fillStyle = '#7c4d2b';
+        ctx.strokeStyle = '#3b2213';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath(); ctx.roundRect(-84, -108, 168, 108, 4); ctx.fill(); ctx.stroke();
+
+        ctx.strokeStyle = 'rgba(40, 20, 8, 0.35)';
+        ctx.lineWidth = 1.5;
+        for (let y = -90; y < 0; y += 16) {
+          ctx.beginPath(); ctx.moveTo(-82, y); ctx.lineTo(82, y); ctx.stroke();
+        }
+
+        ctx.fillStyle = '#334155';
+        ctx.strokeStyle = '#1e293b';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.moveTo(-98, -104);
+        ctx.lineTo(0, -156);
+        ctx.lineTo(98, -104);
+        ctx.closePath(); ctx.fill(); ctx.stroke();
+
+        ctx.fillStyle = '#fde68a';
+        ctx.strokeStyle = '#451a03';
+        ctx.lineWidth = 2.5;
+        ctx.fillRect(-66, -72, 38, 34);
+        ctx.strokeRect(-66, -72, 38, 34);
+        ctx.beginPath();
+        ctx.moveTo(-47, -72); ctx.lineTo(-47, -38);
+        ctx.moveTo(-66, -55); ctx.lineTo(-28, -55);
+        ctx.stroke();
+
+        ctx.fillStyle = '#4a2c18';
+        ctx.strokeStyle = '#29150a';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath(); ctx.roundRect(-8, -68, 42, 68, [6, 6, 0, 0]); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#fbbf24';
+        ctx.beginPath(); ctx.arc(24, -34, 3.2, 0, Math.PI * 2); ctx.fill();
+
+        const stripes = 7;
+        const awLeft = -78;
+        const awW = 156 / stripes;
+        for (let i = 0; i < stripes; i++) {
+          ctx.fillStyle = i % 2 === 0 ? '#dc2626' : '#fef3c7';
+          ctx.beginPath();
+          ctx.moveTo(awLeft + i * awW, -92);
+          ctx.lineTo(awLeft + (i + 1) * awW, -92);
+          ctx.lineTo(awLeft + (i + 1) * awW + 3, -76);
+          ctx.lineTo(awLeft + i * awW - 3, -76);
+          ctx.closePath();
+          ctx.fill();
+        }
+
+        ctx.fillStyle = '#fef3c7';
+        ctx.strokeStyle = '#78350f';
+        ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.roundRect(-48, -126, 96, 22, 6); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#78350f';
+        ctx.font = '700 11px Fredoka, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('TACKLE SHOP', 0, -115);
+
+        ctx.restore();
+      }
+
+      function drawMudPatch(cx, gy) {
+        ctx.save();
+        ctx.translate(cx, gy);
+
+        ctx.fillStyle = '#6b4226';
+        ctx.beginPath(); ctx.ellipse(0, 2, 46, 10, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#4e2e18';
+        ctx.beginPath();
+        ctx.ellipse(-10, 0, 18, 5, 0, 0, Math.PI * 2);
+        ctx.ellipse(16, 2, 14, 4, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.save();
+        ctx.translate(18, -2);
+        ctx.rotate(0.24);
+        ctx.strokeStyle = '#b45309';
+        ctx.lineWidth = 4;
+        ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(0, -34); ctx.stroke();
+        ctx.strokeStyle = '#92400e';
+        ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.moveTo(-7, -34); ctx.lineTo(7, -34); ctx.stroke();
+        ctx.fillStyle = '#94a3b8';
+        ctx.beginPath(); ctx.moveTo(-7, -6); ctx.lineTo(7, -6); ctx.lineTo(0, 8); ctx.closePath(); ctx.fill();
+        ctx.restore();
+
+        if (player.digCooldown <= 0) {
+          const wig = Math.sin(fx.time * 6) * 2.5;
+          ctx.strokeStyle = '#fb7185';
+          ctx.lineWidth = 3.2;
+          ctx.lineCap = 'round';
+          ctx.beginPath();
+          ctx.moveTo(-12, 0);
+          ctx.quadraticCurveTo(-12 + wig, -10, -8 + wig, -14);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+
+      function drawTrophyBoard(cx, gy) {
+        ctx.save();
+        ctx.translate(cx, gy);
+
+        ctx.fillStyle = '#5c361c';
+        ctx.fillRect(-26, -74, 7, 74);
+        ctx.fillRect(19, -74, 7, 74);
+
+        ctx.fillStyle = '#8b5a36';
+        ctx.strokeStyle = '#3b2213';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath(); ctx.roundRect(-38, -80, 76, 46, 5); ctx.fill(); ctx.stroke();
+
+        ctx.fillStyle = '#fde68a';
+        ctx.fillRect(-32, -74, 64, 34);
+
+        const count = Object.keys(state.fishLog).length;
+        ctx.fillStyle = '#78350f';
+        ctx.font = '700 10px Nunito, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('FISH LOG', 0, -63);
+        ctx.font = '700 14px Fredoka, sans-serif';
+        ctx.fillStyle = '#0369a1';
+        ctx.fillText(`${count}/${FISH_SPECIES.length}`, 0, -47);
+
+        ctx.restore();
+      }
+
+      function drawWoodenDock() {
+        const startX = WORLD.dockStartX;
+        const endX = WORLD.dockEndX;
+        const dy = WORLD.dockY;
+
+        ctx.fillStyle = '#3b2213';
+        for (let px = startX + 26; px <= endX - 14; px += 76) {
+          ctx.fillRect(px - 6, dy + 8, 12, 230);
+          ctx.fillStyle = 'rgba(224, 242, 254, 0.35)';
+          ctx.fillRect(px - 10, WORLD.waterY, 20, 3);
+          ctx.fillStyle = '#3b2213';
+        }
+
+        ctx.fillStyle = '#6d4327';
+        ctx.beginPath();
+        ctx.moveTo(startX - 24, 0);
+        ctx.lineTo(startX + 6, dy);
+        ctx.lineTo(startX + 6, 4);
+        ctx.lineTo(startX - 24, 4);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.fillStyle = '#8b5a36';
+        ctx.fillRect(startX, dy, endX - startX, 14);
+        ctx.fillStyle = '#5c361c';
+        ctx.fillRect(startX, dy + 12, endX - startX, 6);
+
+        ctx.strokeStyle = 'rgba(30, 15, 5, 0.45)';
+        ctx.lineWidth = 1.5;
+        for (let px = startX + 18; px < endX; px += 22) {
+          ctx.beginPath(); ctx.moveTo(px, dy); ctx.lineTo(px, dy + 14); ctx.stroke();
+        }
+
+        [startX + 40, endX - 28].forEach((lx, i) => {
+          ctx.fillStyle = '#4a2c18';
+          ctx.fillRect(lx - 3, dy - 56, 6, 56);
+          ctx.fillRect(lx - 3, dy - 56, 18, 4);
+          const sway = Math.sin(fx.time * 2.5 + i) * 2;
+          const glow = ctx.createRadialGradient(lx + 13 + sway, dy - 42, 2, lx + 13 + sway, dy - 42, 32);
+          glow.addColorStop(0, 'rgba(254, 240, 138, 0.85)');
+          glow.addColorStop(1, 'rgba(254, 240, 138, 0)');
+          ctx.fillStyle = glow;
+          ctx.beginPath(); ctx.arc(lx + 13 + sway, dy - 42, 32, 0, Math.PI * 2); ctx.fill();
+
+          ctx.fillStyle = '#fef08a';
+          ctx.beginPath(); ctx.roundRect(lx + 8 + sway, dy - 48, 10, 12, 3); ctx.fill();
+        });
+      }
+
+      function drawPlayer() {
+        const px = player.x;
+        const py = player.y;
+        const f = player.facing;
+        const stride = player.onGround ? Math.sin(player.walkCycle) * 7 : 4;
+        const bob = player.onGround ? Math.abs(Math.sin(player.walkCycle)) * 2.2 : 0;
+        const rod = getRod();
+
+        ctx.save();
+        ctx.translate(px, py - bob);
+
+        // Ground shadow
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.25)';
+        ctx.beginPath(); ctx.ellipse(0, bob, 13, 3.5, 0, 0, Math.PI * 2); ctx.fill();
+
+        const rodEquipped = player.interactZone === 'dock' || fishing.phase !== FISH_PHASE.NONE;
+
+        // Slung rod on back while walking
+        if (!rodEquipped) {
+          ctx.strokeStyle = rod.shaftColor;
+          ctx.lineWidth = 3.2;
+          ctx.lineCap = 'round';
+          ctx.beginPath();
+          ctx.moveTo(-f * 6, -14);
+          ctx.lineTo(-f * 26, -54);
+          ctx.stroke();
+
+          ctx.strokeStyle = rod.accentColor;
+          ctx.lineWidth = 1.6;
+          ctx.beginPath();
+          ctx.moveTo(-f * 18, -38);
+          ctx.lineTo(-f * 26, -54);
+          ctx.stroke();
+        }
+
+        // Legs
+        ctx.strokeStyle = '#1e3a8a';
+        ctx.lineWidth = 5.5;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(-4, -18); ctx.lineTo(-4 - stride, -2);
+        ctx.moveTo(4, -18);  ctx.lineTo(4 + stride, -2);
+        ctx.stroke();
+
+        // Jacket
+        ctx.fillStyle = '#f59e0b';
+        ctx.beginPath(); ctx.roundRect(-10, -40, 20, 24, 6); ctx.fill();
+        ctx.fillStyle = '#d97706';
+        ctx.fillRect(f > 0 ? 1 : -7, -33, 6, 8);
+
+        // Head & Eye
+        ctx.fillStyle = '#fed7aa';
+        ctx.beginPath(); ctx.arc(0, -49, 9.5, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#0f172a';
+        ctx.beginPath(); ctx.arc(f * 4, -50, 1.8, 0, Math.PI * 2); ctx.fill();
+
+        // Sunhat
+        ctx.fillStyle = '#d97706';
+        ctx.beginPath(); ctx.ellipse(0, -56, 16, 4.2, -f * 0.06, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#b45309';
+        ctx.beginPath(); ctx.arc(0, -57, 8.5, Math.PI, 0); ctx.fill();
+
+        // PERMANENT MYTHIC ANGLER CROWN (Unlocked on first Mythic catch!)
+        if (hasMythicCrown()) {
+          const glowR = 17 + Math.sin(fx.time * 4) * 3;
+          const cg = ctx.createRadialGradient(0, -68, 2, 0, -68, glowR);
+          cg.addColorStop(0, 'rgba(192, 132, 252, 0.7)');
+          cg.addColorStop(0.55, 'rgba(250, 204, 21, 0.35)');
+          cg.addColorStop(1, 'rgba(168, 85, 247, 0)');
+          ctx.fillStyle = cg;
+          ctx.beginPath(); ctx.arc(0, -68, glowR, 0, Math.PI * 2); ctx.fill();
+
+          ctx.fillStyle = '#facc15';
+          ctx.strokeStyle = '#6b21a8';
+          ctx.lineWidth = 1.4;
+          ctx.beginPath();
+          ctx.moveTo(-7.5, -62);
+          ctx.lineTo(-9, -73);
+          ctx.lineTo(-3.5, -67);
+          ctx.lineTo(0, -76);
+          ctx.lineTo(3.5, -67);
+          ctx.lineTo(9, -73);
+          ctx.lineTo(7.5, -62);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+
+          // Purple Mythic gem in center of crown
+          ctx.fillStyle = '#a855f7';
+          ctx.beginPath(); ctx.arc(0, -66, 2.2, 0, Math.PI * 2); ctx.fill();
+        }
+
+        // Equipped Fishing Rod in Hands (Visually matches bought rod!)
+        if (rodEquipped) {
+          const flex = fishing.rodFlex;
+          const bx = f * 7;
+          const by = -28;
+          const tipX = bx + f * 78;
+          const tipY = by - 52 + flex * 46;
+          const ctrlX = bx + f * 48;
+          const ctrlY = by - 46 + flex * 12;
+
+          // Subtle glowing aura for Titanium / Celestial Mythic Rod
+          if (rod.aura) {
+            ctx.save();
+            ctx.strokeStyle = rod.aura;
+            ctx.lineWidth = rod.id === 'celestial' ? 9 + Math.sin(fx.time * 6) * 2.5 : 6.5;
+            ctx.lineCap = 'round';
+            ctx.beginPath();
+            ctx.moveTo(bx, by);
+            ctx.quadraticCurveTo(ctrlX, ctrlY, tipX, tipY);
+            ctx.stroke();
+
+            if (rod.id === 'celestial') {
+              const tg = ctx.createRadialGradient(tipX, tipY, 1, tipX, tipY, 16);
+              tg.addColorStop(0, 'rgba(250, 204, 21, 0.95)');
+              tg.addColorStop(0.5, 'rgba(168, 85, 247, 0.65)');
+              tg.addColorStop(1, 'rgba(168, 85, 247, 0)');
+              ctx.fillStyle = tg;
+              ctx.beginPath(); ctx.arc(tipX, tipY, 16, 0, Math.PI * 2); ctx.fill();
+            }
+            ctx.restore();
+          }
+
+          // Main rod shaft
+          ctx.strokeStyle = rod.shaftColor;
+          ctx.lineWidth = 3.4;
+          ctx.lineCap = 'round';
+          ctx.beginPath();
+          ctx.moveTo(bx, by);
+          ctx.quadraticCurveTo(ctrlX, ctrlY, tipX, tipY);
+          ctx.stroke();
+
+          // Accent grip / tip trim
+          ctx.strokeStyle = rod.accentColor;
+          ctx.lineWidth = 4.2;
+          ctx.beginPath();
+          ctx.moveTo(bx, by);
+          ctx.lineTo(bx + f * 12, by - 9);
+          ctx.stroke();
+
+          // Reel drum
+          ctx.fillStyle = rod.accentColor;
+          ctx.beginPath();
+          ctx.arc(bx + f * 12, by - 6, 3.6, 0, Math.PI * 2);
+          ctx.fill();
+
+          player.rodTipX = px + tipX;
+          player.rodTipY = py - bob + tipY;
+        }
+
+        ctx.restore();
+      }
+
+      function drawFishingLineAndBobber() {
+        let bx = fishing.bobberX;
+        let by = fishing.bobberY;
+
+        if (fishing.phase === FISH_PHASE.WAITING) {
+          by = WORLD.waterY + Math.sin(fx.time * 4.5) * 3;
+        } else if (fishing.phase === FISH_PHASE.BITE) {
+          by = WORLD.waterY + 6 + Math.sin(fx.time * 28) * 3.5;
+        } else if (fishing.phase === FISH_PHASE.REELING) {
+          by = WORLD.waterY + Math.cos(fx.time * 16) * 3.5;
+        }
+
+        const rod = getRod();
+        ctx.strokeStyle = rod.id === 'celestial'
+          ? 'rgba(233, 213, 255, 0.92)'
+          : hasUpg('tension_line') ? 'rgba(125, 211, 252, 0.9)' : 'rgba(255, 255, 255, 0.78)';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.moveTo(player.rodTipX, player.rodTipY);
+        const midX = (player.rodTipX + bx) / 2;
+        const slack = fishing.phase === FISH_PHASE.REELING ? 2 : 24;
+        const midY = (player.rodTipY + by) / 2 + slack;
+        ctx.quadraticCurveTo(midX, midY, bx, by);
+        ctx.stroke();
+
+        if (fishing.phase === FISH_PHASE.REELING) {
+          const shadowScale = Math.max(0.78, Math.min(1.55, fishing.hooked ? (fishing.hooked.weightMult || 1) : 1));
+          ctx.save();
+          ctx.translate(bx, by + 20);
+          ctx.rotate(Math.sin(fx.time * 12) * 0.25);
+          ctx.fillStyle = 'rgba(2, 16, 28, 0.45)';
+          ctx.beginPath(); ctx.ellipse(0, 0, 24 * shadowScale, 9 * shadowScale, 0, 0, Math.PI * 2); ctx.fill();
+          ctx.restore();
+        }
+
+        ctx.save();
+        ctx.translate(bx, by);
+        ctx.fillStyle = '#ef4444';
+        ctx.beginPath(); ctx.arc(0, 0, 6.5, Math.PI, 0); ctx.fill();
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath(); ctx.arc(0, 0, 6.5, 0, Math.PI); ctx.fill();
+        ctx.strokeStyle = '#0f172a';
+        ctx.lineWidth = 1.2;
+        ctx.beginPath(); ctx.arc(0, 0, 6.5, 0, Math.PI * 2); ctx.stroke();
+        ctx.restore();
+      }
+
+      /* ==========================================================
+         11. HUD, CONTEXT ACTION BUTTON & SHOP / LOG MODALS
+      ========================================================== */
+      function updateHUD() {
+        elHudMoney.textContent = `$${state.money.toLocaleString()}`;
+        elShopMoney.textContent = `$${state.money.toLocaleString()}`;
+
+        const b = getBait(state.selectedBait);
+        elHudBaitIcon.textContent = b.icon;
+        elHudBaitName.textContent = b.name;
+        elHudBaitCount.textContent = `x${state.baits[b.id] || 0}`;
+
+        const rod = getRod();
+        elHudRodIcon.textContent = rod.icon;
+        elHudRodName.textContent = rod.shortName;
+        elHudRodTier.textContent = `T${rod.powerTier}`;
+
+        elHudSpeciesBadge.textContent = `${Object.keys(state.fishLog).length}/${FISH_SPECIES.length}`;
+        elBtnToggleMute.textContent = SFX.isMuted() ? '🔇' : '🔊';
+      }
+
+      function updateActionButton() {
+        let icon = '▲';
+        let label = 'JUMP';
+        let grad = 'from-sky-400 to-blue-600';
+        let showAltJump = false;
+        let urgent = false;
+
+        if (fishing.phase === FISH_PHASE.AIMING) {
+          icon = '🎯';
+          label = 'THROW!';
+          grad = 'from-amber-400 to-orange-500';
+          urgent = true;
+        } else if (fishing.phase === FISH_PHASE.CASTING || fishing.phase === FISH_PHASE.WAITING) {
+          icon = '↩️';
+          label = 'PULL IN';
+          grad = 'from-slate-500 to-slate-700';
+        } else if (fishing.phase === FISH_PHASE.BITE) {
+          icon = '❗';
+          label = 'HOOK!';
+          grad = 'from-rose-500 to-red-600';
+          urgent = true;
+        } else if (fishing.phase === FISH_PHASE.REELING) {
+          icon = '🎣';
+          label = 'STEER ◀▶';
+          grad = 'from-emerald-500 to-teal-600';
+        } else if (fishing.phase === FISH_PHASE.RESULT) {
+          icon = '✓';
+          label = 'OK';
+          grad = 'from-emerald-500 to-emerald-600';
+        } else if (player.interactZone === 'shop') {
+          icon = '🛖';
+          label = 'SHOP';
+          grad = 'from-amber-400 to-amber-600';
+          showAltJump = true;
+        } else if (player.interactZone === 'dig') {
+          icon = '🪱';
+          label = 'DIG';
+          grad = 'from-emerald-400 to-emerald-600';
+          showAltJump = true;
+        } else if (player.interactZone === 'log') {
+          icon = '📖';
+          label = 'LOG';
+          grad = 'from-sky-400 to-indigo-600';
+          showAltJump = true;
+        } else if (player.interactZone === 'dock') {
+          icon = '🎣';
+          label = 'CAST';
+          grad = 'from-emerald-400 to-teal-600';
+          showAltJump = true;
+        }
+
+        elActionIcon.textContent = icon;
+        elActionText.textContent = label;
+        elBtnAction.className = `action-btn w-20 h-20 sm:w-24 sm:h-24 rounded-full bg-gradient-to-b ${grad} border-2 border-white/65 text-white font-display font-bold flex flex-col items-center justify-center leading-tight${urgent ? ' animate-urgent' : ''}`;
+        elBtnJumpAlt.classList.toggle('hidden', !showAltJump);
+        updatePCKeybindHints();
+      }
+
+      /* ---------------- TACKLE SHOP MODAL ---------------- */
+      function openShop(tab = 'bait') {
+        if (fishing.phase !== FISH_PHASE.NONE) return;
+        modalOpen = true;
+        clearInputs();
+        elShopModal.classList.remove('hidden');
+        setShopTab(tab);
+        updateHUD();
+      }
+
+      function closeShop() {
+        elShopModal.classList.add('hidden');
+        modalOpen = false;
+        ensureValidBait();
+        updateHUD();
+        updateActionButton();
+      }
+
+      function setShopTab(tab) {
+        currentShopTab = tab;
+        const activeCls = 'font-display font-bold px-3.5 sm:px-4 py-2 rounded-t-xl text-xs sm:text-sm bg-amber-400 text-slate-950 shrink-0';
+        const idleCls = 'font-display font-bold px-3.5 sm:px-4 py-2 rounded-t-xl text-xs sm:text-sm bg-slate-800/80 text-slate-300 shrink-0';
+
+        elTabShopBait.className = tab === 'bait' ? activeCls : idleCls;
+        elTabShopRods.className = tab === 'rods' ? activeCls : idleCls;
+        elTabShopTree.className = tab === 'tree' ? activeCls : idleCls;
+
+        elPanelShopBait.classList.toggle('hidden', tab !== 'bait');
+        elPanelShopRods.classList.toggle('hidden', tab !== 'rods');
+        elPanelShopTree.classList.toggle('hidden', tab !== 'tree');
+
+        if (tab === 'bait') renderBaitShop();
+        else if (tab === 'rods') renderRodShop();
+        else renderUpgradeTree();
+      }
+
+      function renderBaitShop() {
+        elBaitShopList.innerHTML = '';
+        for (const b of BAITS) {
+          const owned = state.baits[b.id] || 0;
+          const isEquipped = state.selectedBait === b.id;
+
+          const card = document.createElement('div');
+          card.className = `rounded-2xl p-3 bg-slate-900/75 border ${isEquipped ? 'border-amber-400/80' : 'border-slate-700/80'} flex flex-col justify-between gap-2`;
+
+          const oddsBadges = RARITY_ORDER
+            .filter(r => (b.weights[r] || 0) > 0)
+            .map(r => `<span class="px-1.5 py-0.5 rounded text-[10px] font-bold border ${RARITIES[r].bg} ${RARITIES[r].border} ${RARITIES[r].text}">${RARITIES[r].label} ${b.weights[r]}%</span>`)
+            .join(' ');
+
+          card.innerHTML = `
+            <div>
+              <div class="flex items-center justify-between gap-2 mb-1">
+                <div class="flex items-center gap-2">
+                  <span class="text-2xl">${b.icon}</span>
+                  <div>
+                    <div class="font-display font-bold text-white leading-tight">${b.name}</div>
+                    <div class="text-[11px] font-bold text-emerald-300">Owned: x${owned}</div>
+                  </div>
+                </div>
+                ${owned > 0 ? `<button data-equip="${b.id}" class="btn-ui px-2.5 py-1 rounded-lg text-xs font-bold ${isEquipped ? 'bg-amber-400 text-slate-950' : 'bg-slate-700 text-slate-100'}">${isEquipped ? 'Equipped' : 'Equip'}</button>` : ''}
+              </div>
+              <p class="text-xs text-slate-300 mb-2">${b.desc}</p>
+              <div class="flex flex-wrap gap-1 mb-2">${oddsBadges}</div>
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+              <button data-buy1="${b.id}" ${state.money < b.cost ? 'disabled' : ''} class="btn-ui bg-emerald-600 text-white text-xs font-display font-bold py-2 rounded-xl">Buy 1 ($${b.cost})</button>
+              <button data-buy5="${b.id}" ${state.money < b.packCost ? 'disabled' : ''} class="btn-ui bg-amber-400 text-slate-950 text-xs font-display font-bold py-2 rounded-xl">Buy 5 ($${b.packCost})</button>
+            </div>
+          `;
+          elBaitShopList.appendChild(card);
+        }
+
+        elBaitShopList.querySelectorAll('[data-equip]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            state.selectedBait = btn.dataset.equip;
+            saveState();
+            updateHUD();
+            renderBaitShop();
+          });
+        });
+
+        elBaitShopList.querySelectorAll('[data-buy1]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const b = getBait(btn.dataset.buy1);
+            if (state.money < b.cost) return;
+            state.money -= b.cost;
+            state.baits[b.id] = (state.baits[b.id] || 0) + 1;
+            state.selectedBait = b.id;
+            SFX.coin();
+            saveState();
+            updateHUD();
+            renderBaitShop();
+          });
+        });
+
+        elBaitShopList.querySelectorAll('[data-buy5]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const b = getBait(btn.dataset.buy5);
+            if (state.money < b.packCost) return;
+            state.money -= b.packCost;
+            state.baits[b.id] = (state.baits[b.id] || 0) + 5;
+            state.selectedBait = b.id;
+            SFX.coin();
+            saveState();
+            updateHUD();
+            renderBaitShop();
+          });
+        });
+      }
+
+      function renderRodShop() {
+        elRodShopList.innerHTML = '';
+        for (const r of RODS) {
+          const owned = state.rods.includes(r.id);
+          const equipped = state.equippedRod === r.id;
+          const isMythicRod = r.id === 'celestial';
+
+          const card = document.createElement('div');
+          card.className = `rounded-2xl p-3 bg-slate-900/80 border ${equipped ? 'border-amber-400/90 shadow-[0_0_16px_rgba(251,191,36,0.28)]' : isMythicRod ? 'border-purple-400/70' : 'border-slate-700/80'} flex flex-col justify-between gap-2.5`;
+
+          card.innerHTML = `
+            <div>
+              <div class="flex items-center justify-between gap-2 mb-1">
+                <div class="flex items-center gap-2">
+                  <span class="text-2xl">${r.icon}</span>
+                  <div>
+                    <div class="font-display font-bold ${isMythicRod ? 'text-purple-200' : 'text-white'} leading-tight">${r.name}</div>
+                    <span class="inline-block px-1.5 py-0.5 rounded bg-sky-500/25 border border-sky-400/45 text-[10px] font-extrabold text-sky-200">Power Tier ${r.powerTier}</span>
+                  </div>
+                </div>
+                ${equipped ? '<span class="px-2 py-0.5 rounded-full bg-amber-400 text-slate-950 text-[10px] font-extrabold">EQUIPPED</span>' : ''}
+              </div>
+              <p class="text-xs text-slate-300 mb-2">${r.desc}</p>
+              <div class="grid grid-cols-2 gap-1 text-[11px] font-bold text-slate-200 bg-slate-950/60 rounded-xl p-2 border border-white/10">
+                <div>Control: <span class="text-sky-300">${Math.round(r.driftControl * 100)}%</span></div>
+                <div>Reel Power: <span class="text-emerald-300">${Math.round(r.reelPower * 100)}%</span></div>
+                <div>Sweet Spot: <span class="text-emerald-300">+${r.sweetBonus}%</span></div>
+                <div>Line Grace: <span class="text-amber-300">${Math.round(r.edgeGrace * 100)}%</span></div>
+              </div>
+            </div>
+            <div>
+              ${owned
+                ? `<button data-equip-rod="${r.id}" ${equipped ? 'disabled' : ''} class="btn-ui w-full ${equipped ? 'bg-slate-700 text-slate-300' : 'bg-sky-500 text-white'} font-display font-bold text-xs py-2 rounded-xl">${equipped ? 'Currently Equipped' : 'Equip Rod'}</button>`
+                : `<button data-buy-rod="${r.id}" ${state.money < r.cost ? 'disabled' : ''} class="btn-ui w-full ${isMythicRod ? 'bg-gradient-to-r from-purple-500 to-amber-400 text-slate-950' : 'bg-amber-400 text-slate-950'} font-display font-bold text-xs py-2 rounded-xl">Buy Rod ($${r.cost.toLocaleString()})</button>`
+              }
+            </div>
+          `;
+          elRodShopList.appendChild(card);
+        }
+
+        elRodShopList.querySelectorAll('[data-equip-rod]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            state.equippedRod = btn.dataset.equipRod;
+            SFX.coin();
+            saveState();
+            updateHUD();
+            renderRodShop();
+          });
+        });
+
+        elRodShopList.querySelectorAll('[data-buy-rod]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const r = getRod(btn.dataset.buyRod);
+            if (state.money < r.cost || state.rods.includes(r.id)) return;
+            state.money -= r.cost;
+            state.rods.push(r.id);
+            state.equippedRod = r.id;
+            SFX.upgrade();
+            saveState();
+            updateHUD();
+            renderRodShop();
+            showToast(`Equipped ${r.icon} ${r.name}!`, 'bg-sky-950/95 border-sky-400 text-sky-100');
+          });
+        });
+      }
+
+      function renderUpgradeTree() {
+        elUpgradeSvg.innerHTML = '';
+        elUpgradeNodes.innerHTML = '';
+
+        for (const u of UPGRADES) {
+          if (!u.parent) continue;
+          const p = UPGRADES.find(n => n.id === u.parent);
+          if (!p) continue;
+          const owned = hasUpg(u.id);
+          const parentOwned = hasUpg(p.id);
+          const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+          line.setAttribute('x1', p.x);
+          line.setAttribute('y1', p.y);
+          line.setAttribute('x2', u.x);
+          line.setAttribute('y2', u.y);
+          line.setAttribute('stroke', owned ? BRANCH_COLORS[u.branch].stroke : parentOwned ? '#94a3b8' : '#334155');
+          line.setAttribute('stroke-width', owned ? '4.5' : '3');
+          line.setAttribute('stroke-dasharray', owned ? '' : '6 5');
+          elUpgradeSvg.appendChild(line);
+        }
+
+        for (const u of UPGRADES) {
+          const owned = hasUpg(u.id);
+          const unlocked = !u.parent || hasUpg(u.parent);
+          const bc = BRANCH_COLORS[u.branch];
+
+          const btn = document.createElement('button');
+          btn.style.left = `${u.x}px`;
+          btn.style.top = `${u.y}px`;
+          btn.className = `tree-node absolute -translate-x-1/2 -translate-y-1/2 w-[154px] px-2.5 py-2 rounded-2xl border-2 text-left flex items-center gap-2 ${
+            owned
+              ? `bg-gradient-to-b ${bc.bg} ${bc.ring} text-white shadow-lg`
+              : unlocked
+                ? 'bg-slate-800/95 border-slate-400/70 text-slate-100'
+                : 'bg-slate-900/85 border-slate-700 text-slate-500 opacity-75'
+          }${selectedUpgradeId === u.id ? ' selected' : ''}`;
+
+          btn.innerHTML = `
+            <span class="text-xl leading-none shrink-0">${u.icon}</span>
+            <div class="min-w-0">
+              <div class="font-display font-bold text-xs truncate">${u.name}</div>
+              <div class="text-[10px] font-extrabold ${owned ? 'text-white/90' : unlocked ? 'text-amber-300' : 'text-slate-500'}">
+                ${owned ? '✓ OWNED' : unlocked ? `$${u.cost}` : '🔒 LOCKED'}
+              </div>
+            </div>
+          `;
+
+          btn.addEventListener('click', () => {
+            selectedUpgradeId = u.id;
+            renderUpgradeTree();
+          });
+          elUpgradeNodes.appendChild(btn);
+        }
+
+        renderUpgradeInspector();
+      }
+
+      function renderUpgradeInspector() {
+        const u = UPGRADES.find(n => n.id === selectedUpgradeId) || UPGRADES[1];
+        const owned = hasUpg(u.id);
+        const unlocked = !u.parent || hasUpg(u.parent);
+        const parentNode = u.parent ? UPGRADES.find(n => n.id === u.parent) : null;
+        const canAfford = state.money >= u.cost;
+
+        let actionHtml = '';
+        if (owned) {
+          actionHtml = '<span class="px-4 py-2 rounded-xl bg-emerald-500/20 border border-emerald-400/60 text-emerald-200 font-display font-bold text-sm shrink-0">✓ Unlocked</span>';
+        } else if (!unlocked) {
+          actionHtml = `<span class="px-3 py-2 rounded-xl bg-slate-800 border border-slate-600 text-slate-400 text-xs font-bold shrink-0">Requires ${parentNode ? parentNode.name : 'previous'}</span>`;
+        } else {
+          actionHtml = `<button id="btnBuySelectedUpgrade" ${!canAfford ? 'disabled' : ''} class="btn-ui px-5 py-2.5 rounded-xl bg-amber-400 text-slate-950 font-display font-bold text-sm shrink-0">Buy ($${u.cost})</button>`;
+        }
+
+        elUpgradeInspector.innerHTML = `
+          <div class="flex items-center gap-3">
+            <span class="text-3xl">${u.icon}</span>
+            <div>
+              <div class="font-display font-bold text-base text-white">${u.name}</div>
+              <div class="text-xs text-slate-300">${u.summary}</div>
+            </div>
+          </div>
+          ${actionHtml}
+        `;
+
+        const buyBtn = document.getElementById('btnBuySelectedUpgrade');
+        if (buyBtn) {
+          buyBtn.addEventListener('click', () => {
+            if (state.money < u.cost || hasUpg(u.id)) return;
+            state.money -= u.cost;
+            state.upgrades[u.id] = true;
+            SFX.upgrade();
+            saveState();
+            updateHUD();
+            renderUpgradeTree();
+            showToast(`Unlocked ${u.icon} ${u.name}!`, 'bg-emerald-950/95 border-emerald-400 text-emerald-100');
+          });
+        }
+      }
+
+      /* ---------------- FISH LOG MODAL ---------------- */
+      function openFishLog() {
+        modalOpen = true;
+        clearInputs();
+        elResetConfirmBar.classList.add('hidden');
+        elSaveCodeBar.classList.add('hidden');
+        elSaveStatusText.textContent = persistentStorageAvailable
+          ? 'Auto-save active. Copy your code to back up or transfer progress:'
+          : 'Browser blocked storage — use Save Codes below to keep progress between sessions:';
+
+        const discovered = Object.keys(state.fishLog).length;
+        elLogSubtitle.textContent = `${discovered}/${FISH_SPECIES.length} Species Discovered • ${state.totalCaught} Total Caught`;
+
+        elFishLogGrid.innerHTML = '';
+        for (const sp of FISH_SPECIES) {
+          const entry = state.fishLog[sp.id];
+          const r = RARITIES[sp.rarity];
+          const card = document.createElement('div');
+          card.className = `rounded-2xl p-2.5 border text-center flex flex-col items-center ${entry ? `bg-slate-900/80 ${r.border}` : 'bg-slate-950/60 border-slate-800 opacity-65'}`;
+
+          const cId = `logFish_${sp.id}`;
+          card.innerHTML = `
+            <span class="px-2 py-0.5 rounded-full text-[9px] font-extrabold uppercase border ${r.bg} ${r.border} ${r.text} mb-1">${r.label}</span>
+            <canvas id="${cId}" width="96" height="58" class="my-0.5"></canvas>
+            <div class="font-display font-bold text-xs ${entry ? 'text-white' : 'text-slate-500'} truncate w-full">${entry ? sp.name : '???'}</div>
+            <div class="text-[10px] text-slate-400 mt-0.5">${entry ? `Caught: ${entry.count} • Best: ${entry.maxWeight} lb` : 'Undiscovered'}</div>
+          `;
+          elFishLogGrid.appendChild(card);
+
+          const c = document.getElementById(cId);
+          if (c) {
+            const cctx = c.getContext('2d');
+            if (entry) {
+              drawFishGraphic(cctx, sp, 48, 29, 0.84);
+            } else {
+              cctx.save();
+              cctx.filter = 'brightness(0) opacity(0.35)';
+              drawFishGraphic(cctx, sp, 48, 29, 0.84);
+              cctx.restore();
+            }
+          }
+        }
+
+        elLogModal.classList.remove('hidden');
+      }
+
+      function closeFishLog() {
+        elLogModal.classList.add('hidden');
+        modalOpen = false;
+        updateActionButton();
+      }
+
+      /* ==========================================================
+         12. MAIN ANIMATION LOOP & AMBIENT FX
+      ========================================================== */
+      let lastTime = performance.now();
+
+      function updateFX(dt) {
+        fx.time += dt;
+
+        // Clouds
+        for (const cl of fx.clouds) {
+          cl.x += cl.spd * dt;
+          if (cl.x > 1900) cl.x = -250;
+        }
+
+        // Ambient underwater fish
+        for (const af of fx.ambientFish) {
+          af.x += af.vx * dt;
+          if (af.x < WORLD.waterX + 40) af.vx = Math.abs(af.vx);
+          if (af.x > 1800) af.vx = -Math.abs(af.vx);
+        }
+
+        // Chimney smoke
+        if (Math.random() < dt * 2.2) {
+          fx.smoke.push({ x: 56 + (Math.random() * 6 - 3), y: -154, r: 5 + Math.random() * 4, alpha: 0.48 });
+        }
+        for (let i = fx.smoke.length - 1; i >= 0; i--) {
+          const s = fx.smoke[i];
+          s.y -= 24 * dt;
+          s.x += 12 * dt;
+          s.r += 6 * dt;
+          s.alpha -= 0.18 * dt;
+          if (s.alpha <= 0) fx.smoke.splice(i, 1);
+        }
+
+        // Particles
+        for (let i = fx.particles.length - 1; i >= 0; i--) {
+          const p = fx.particles[i];
+          p.x += p.vx * dt;
+          p.y += p.vy * dt;
+          p.vy += 320 * dt;
+          p.life -= dt;
+          if (p.life <= 0) fx.particles.splice(i, 1);
+        }
+
+        // Ripples
+        for (let i = fx.ripples.length - 1; i >= 0; i--) {
+          const rp = fx.ripples[i];
+          rp.r += 34 * dt;
+          rp.alpha -= 0.9 * dt;
+          if (rp.alpha <= 0 || rp.r >= rp.maxR) fx.ripples.splice(i, 1);
+        }
+
+        // Leaping fish celebration
+        if (fx.leapingFish) {
+          fx.leapingFish.t += dt * 1.45;
+          if (fx.leapingFish.t >= 1) fx.leapingFish = null;
+        }
+      }
+
+      function tick(now) {
+        const dt = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
+        lastTime = now;
+
+        updatePlatformer(dt);
+        updateFishing(dt);
+        updateFX(dt);
+        updateCamera(dt);
+        drawWorld();
+
+        requestAnimationFrame(tick);
+      }
+
+      /* ==========================================================
+         13. TOUCH, MOUSE & KEYBOARD INPUT BINDINGS
+      ========================================================== */
+      function clearInputs() {
+        input.left = false;
+        input.right = false;
+        input.mouseLeft = false;
+        input.mouseRight = false;
+        elBtnLeft.classList.remove('pressed');
+        elBtnRight.classList.remove('pressed');
+        elBtnAction.classList.remove('pressed');
+        elBtnJumpAlt.classList.remove('pressed');
+      }
+
+      function bindHold(el, key) {
+        const down = (e) => {
+          e.preventDefault();
+          SFX.ensure();
+          if (inputMode !== 'touch') setInputMode('touch');
+          input[key] = true;
+          el.classList.add('pressed');
+        };
+        const up = (e) => {
+          if (e) e.preventDefault();
+          input[key] = false;
+          el.classList.remove('pressed');
+        };
+        el.addEventListener('pointerdown', down);
+        el.addEventListener('pointerup', up);
+        el.addEventListener('pointercancel', up);
+        el.addEventListener('pointerleave', up);
+      }
+
+      bindHold(elBtnLeft, 'left');
+      bindHold(elBtnRight, 'right');
+
+      elBtnAction.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        SFX.ensure();
+        if (inputMode !== 'touch') setInputMode('touch');
+        elBtnAction.classList.add('pressed');
+        handlePrimaryAction();
+      });
+      ['pointerup', 'pointercancel', 'pointerleave'].forEach(ev => {
+        elBtnAction.addEventListener(ev, () => elBtnAction.classList.remove('pressed'));
+      });
+
+      elBtnJumpAlt.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        SFX.ensure();
+        if (inputMode !== 'touch') setInputMode('touch');
+        elBtnJumpAlt.classList.add('pressed');
+        doJump();
+      });
+      ['pointerup', 'pointercancel', 'pointerleave'].forEach(ev => {
+        elBtnJumpAlt.addEventListener(ev, () => elBtnJumpAlt.classList.remove('pressed'));
+      });
+
+      window.addEventListener('blur', clearInputs);
+      document.addEventListener('visibilitychange', () => {
+        if (document.hidden) {
+          clearInputs();
+          saveState();
+        }
+      });
+      window.addEventListener('pagehide', saveState);
+      window.addEventListener('beforeunload', saveState);
+
+      // Direct Canvas Mouse / Pointer Interactions
+      canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+      canvas.addEventListener('pointerdown', (e) => {
+        SFX.ensure();
+        if (modalOpen) return;
+
+        if (fishing.phase === FISH_PHASE.REELING) {
+          if (e.button === 0) input.mouseLeft = true;
+          else if (e.button === 2) input.mouseRight = true;
+          return;
+        }
+
+        if (e.button !== 0) return;
+
+        if (fishing.phase === FISH_PHASE.AIMING) {
+          releaseCast();
+          return;
+        }
+
+        if (fishing.phase === FISH_PHASE.BITE) {
+          hookFish();
+          return;
+        }
+
+        if (fishing.phase !== FISH_PHASE.NONE) return;
+
+        const rect = canvas.getBoundingClientRect();
+        const pt = screenToWorld(e.clientX - rect.left, e.clientY - rect.top);
+
+        // Clicked Tackle Shop
+        if (Math.abs(pt.x - WORLD.shopDoorX) < 95 && pt.y > -165 && pt.y < 18) {
+          if (Math.abs(player.x - WORLD.shopDoorX) < 170) openShop();
+          else showToast('Walk over to the Tackle Shop to enter! (A / D)');
+          return;
+        }
+
+        // Clicked Muddy Worm Patch
+        if (Math.abs(pt.x - WORLD.dirtPatchX) < 62 && pt.y > -55 && pt.y < 25) {
+          if (Math.abs(player.x - WORLD.dirtPatchX) < 140) digForWorm();
+          else showToast('Walk over to the muddy patch to dig worms!');
+          return;
+        }
+
+        // Clicked Trophy Board
+        if (Math.abs(pt.x - WORLD.trophyBoardX) < 55 && pt.y > -95 && pt.y < 12) {
+          openFishLog();
+          return;
+        }
+
+        // Clicked Wooden Dock or Lake Water
+        if (pt.x >= WORLD.dockStartX && pt.y > -110) {
+          if (player.interactZone === 'dock') startAiming();
+          else showToast('Walk out onto the wooden dock to cast! (D / ▶)');
+        }
+      });
+
+      window.addEventListener('pointerup', (e) => {
+        if (e.button === 0) input.mouseLeft = false;
+        if (e.button === 2) input.mouseRight = false;
+      });
+
+      // HUD Buttons
+      elBtnToggleInputMode.addEventListener('click', () => {
+        setInputMode(inputMode === 'pc' ? 'touch' : 'pc', true);
+      });
+      document.getElementById('btnCycleBait').addEventListener('click', cycleBait);
+      document.getElementById('btnHudRod').addEventListener('click', () => {
+        if (fishing.phase !== FISH_PHASE.NONE) return;
+        const rod = getRod();
+        if (player.interactZone === 'shop') {
+          openShop('rods');
+        } else {
+          showToast(`${rod.icon} ${rod.name} (Power Tier ${rod.powerTier}) — Walk to the Shop to upgrade rods!`);
+        }
+      });
+      document.getElementById('btnOpenLog').addEventListener('click', () => {
+        if (fishing.phase === FISH_PHASE.REELING) return;
+        openFishLog();
+      });
+      elBtnToggleMute.addEventListener('click', () => {
+        state.muted = !state.muted;
+        SFX.setMuted(state.muted);
+        saveState();
+        updateHUD();
+      });
+
+      // Modal Controls
+      document.getElementById('btnCloseShop').addEventListener('click', closeShop);
+      elTabShopBait.addEventListener('click', () => setShopTab('bait'));
+      elTabShopRods.addEventListener('click', () => setShopTab('rods'));
+      elTabShopTree.addEventListener('click', () => setShopTab('tree'));
+      document.getElementById('btnCloseLog').addEventListener('click', closeFishLog);
+      document.getElementById('btnToggleSaveCode').addEventListener('click', () => {
+        elResetConfirmBar.classList.add('hidden');
+        elSaveCodeBar.classList.toggle('hidden');
+        if (!elSaveCodeBar.classList.contains('hidden')) {
+          elInputSaveCode.value = '';
+        }
+      });
+      document.getElementById('btnCopySaveCode').addEventListener('click', () => {
+        const code = exportSaveCode();
+        const ta = document.createElement('textarea');
+        ta.value = code;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        let copied = false;
+        try { copied = document.execCommand('copy'); } catch {}
+        ta.remove();
+        elInputSaveCode.value = code;
+        showToast(
+          copied ? '📋 Save Code copied to clipboard!' : 'Save Code shown below — select & copy it!',
+          'bg-emerald-950/90 border-emerald-400/70 text-emerald-100'
+        );
+      });
+      document.getElementById('btnLoadSaveCode').addEventListener('click', () => {
+        if (importSaveCode(elInputSaveCode.value)) {
+          elSaveCodeBar.classList.add('hidden');
+          openFishLog();
+          showToast('✅ Save loaded successfully!', 'bg-emerald-950/90 border-emerald-400/70 text-emerald-100');
+        } else {
+          showToast('❌ Invalid save code. Check and try again.', 'bg-rose-950/90 border-rose-400/70 text-rose-100');
+        }
+      });
+      document.getElementById('btnAskReset').addEventListener('click', () => {
+        elSaveCodeBar.classList.add('hidden');
+        elResetConfirmBar.classList.toggle('hidden');
+      });
+      document.getElementById('btnCancelReset').addEventListener('click', () => elResetConfirmBar.classList.add('hidden'));
+      document.getElementById('btnDoReset').addEventListener('click', () => {
+        try { localStorage.removeItem(SAVE_KEY); } catch {}
+        try { sessionStorage.removeItem(SAVE_KEY); } catch {}
+        try { if (typeof window.name === 'string' && window.name.startsWith(WIN_NAME_PREFIX)) window.name = ''; } catch {}
+        state = defaultState();
+        SFX.setMuted(false);
+        saveState();
+        closeFishLog();
+        updateHUD();
+        updateActionButton();
+        showToast('Save data reset!', 'bg-rose-950/90 border-rose-400/70 text-rose-100');
+      });
+
+      // Keyboard Support (Auto-switches to PC Mode on any keypress)
+      window.addEventListener('keydown', (e) => {
+        SFX.ensure();
+        if (inputMode !== 'pc') setInputMode('pc');
+
+        if (e.key === 'Escape') {
+          if (!elShopModal.classList.contains('hidden')) closeShop();
+          else if (!elLogModal.classList.contains('hidden')) closeFishLog();
+          else if (!elMythicOverlay.classList.contains('hidden')) closeMythicVictory();
+          else if (!elCatchOverlay.classList.contains('hidden')) closeCatchCard();
+          return;
+        }
+        if (modalOpen) return;
+
+        if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') {
+          input.left = true;
+          elBtnLeft.classList.add('pressed');
+        } else if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') {
+          input.right = true;
+          elBtnRight.classList.add('pressed');
+        } else if (e.key === 'q' || e.key === 'Q') {
+          cycleBait();
+        } else if (e.key >= '1' && e.key <= '5') {
+          selectBaitByIndex(Number(e.key) - 1);
+        } else if (e.code === 'Space' || e.key === 'e' || e.key === 'E' || e.key === 'Enter') {
+          e.preventDefault();
+          handlePrimaryAction();
+        } else if (e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W') {
+          e.preventDefault();
+          if (fishing.phase === FISH_PHASE.BITE) hookFish();
+          else doJump();
+        }
+      });
+
+      window.addEventListener('keyup', (e) => {
+        if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') {
+          input.left = false;
+          elBtnLeft.classList.remove('pressed');
+        } else if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') {
+          input.right = false;
+          elBtnRight.classList.remove('pressed');
+        }
+      });
+
+      /* ==========================================================
+         14. BOOTSTRAP
+      ========================================================== */
+      window.addEventListener('resize', resizeCanvas);
+      window.onload = () => {
+        resizeCanvas();
+        ensureValidBait();
+        updateHUD();
+        updateInputModeUI();
+        updateActionButton();
+        lastTime = performance.now();
+        requestAnimationFrame(tick);
+      };
+    })();
+  </script>
+</body>
+</html>

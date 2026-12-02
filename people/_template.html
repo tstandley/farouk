@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Example</title>
+<style>
+  body { margin: 0; height: 100vh; display: flex; align-items: center; justify-content: center;
+         font-family: system-ui, sans-serif; background: #fffaf0; overflow: hidden; }
+  h2 { font-size: 2.5rem; cursor: pointer; user-select: none; }
+  .confetti { position: absolute; top: -20px; font-size: 1.5rem; pointer-events: none;
+              animation: fall linear forwards; }
+  @keyframes fall { to { transform: translateY(110vh) rotate(720deg); } }
+</style>
+</head>
+<body>
+<h2 id="msg">Click me, Farouk! 🎈</h2>
+<script>
+  // Template: copy this file to people/<your-name>.html and make it your own.
+  // Anything goes: HTML, CSS, canvas, games, animations. It runs in its own
+  // frame, so your code can't break anyone else's tab.
+  const emojis = ["🎉", "🎂", "🎈", "🥳", "✨", "🎁"];
+  document.getElementById("msg").onclick = () => {
+    for (let i = 0; i < 40; i++) {
+      const c = document.createElement("div");
+      c.className = "confetti";
+      c.textContent = emojis[Math.floor(Math.random() * emojis.length)];
+      c.style.left = Math.random() * 100 + "vw";
+      c.style.animationDuration = 2 + Math.random() * 3 + "s";
+      document.body.appendChild(c);
+      c.addEventListener("animationend", () => c.remove());
+    }
+  };
+</script>
+</body>
+</html>

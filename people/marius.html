@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Case File: Farouk</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&family=Permanent+Marker&family=Special+Elite&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; }
+  body {
+    /* a corkboard: warm brown with a fine speckle, darker toward the frame */
+    background-color: #b07a45;
+    background-image:
+      radial-gradient(rgba(60, 30, 5, .35) 1px, transparent 1.4px),
+      radial-gradient(rgba(255, 225, 170, .25) 1px, transparent 1.6px),
+      radial-gradient(ellipse at center, transparent 55%, rgba(50, 25, 5, .45) 100%);
+    background-size: 7px 7px, 11px 11px, 100% 100%;
+    background-position: 0 0, 3px 5px, 0 0;
+    font-family: "Caveat", cursive; color: #2a2118;
+    user-select: none; -webkit-user-select: none;
+  }
+  #board { position: fixed; inset: 0; }
+  #strings { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 5000; }
+  #strings path { fill: none; stroke: #c8102e; stroke-width: 1.6; stroke-linecap: round; filter: drop-shadow(0 1.5px 1px rgba(0,0,0,.35)); }
+
+  .item { position: absolute; left: 0; top: 0; cursor: grab; touch-action: none; transform-origin: 50% 8%; }
+  .item.dragging { cursor: grabbing; }
+  .item .card { transition: transform .15s, box-shadow .15s; box-shadow: 0 3px 8px rgba(0,0,0,.35), 0 1px 2px rgba(0,0,0,.3); }
+  .item.dragging .card { transform: scale(1.04); box-shadow: 0 14px 28px rgba(0,0,0,.4), 0 4px 8px rgba(0,0,0,.3); }
+  .pin {
+    position: absolute; left: 50%; top: -6px; width: 16px; height: 16px; margin-left: -8px; border-radius: 50%; z-index: 2;
+    background: radial-gradient(circle at 35% 30%, #ff8a8a, #c8102e 55%, #7a0618);
+    box-shadow: 1px 3px 3px rgba(0,0,0,.45);
+  }
+
+  .photo .card { background: #fbfaf6; padding: 7% 7% 0; }
+  .photo img { display: block; width: 100%; height: auto; pointer-events: none; background: #ddd; }
+  .photo .caption { font-size: var(--cap); line-height: 1; text-align: center; padding: .25em 0 .35em; white-space: nowrap; }
+
+  .note .card {
+    background: linear-gradient(170deg, #fff59a, #fde96a); padding: .55em .75em .6em; text-align: center;
+    font-family: "Permanent Marker", cursive; font-size: var(--big); color: #1d1d6b;
+  }
+  .note .card b { display: block; font-weight: 400; line-height: 1.1; white-space: nowrap; }
+  .note .card b::after { content: ""; display: block; height: 3px; margin: .15em 8% 0; background: #1d1d6b; border-radius: 3px; transform: rotate(-2deg); opacity: .8; }
+
+  .title .card {
+    background: repeating-linear-gradient(#fdfcf7 0 calc(var(--line) - 1px), #a9c6e8 calc(var(--line) - 1px) var(--line)) #fdfcf7;
+    background-position: 0 calc(var(--line) * 1.6);
+    padding: 8% 9%; font-family: "Special Elite", monospace; font-size: var(--small); line-height: var(--line);
+    border-left: 2px solid rgba(220, 60, 60, .45);
+  }
+  .title h1 { margin: 0 0 .2em; font-size: 1.7em; font-weight: 400; letter-spacing: .04em; line-height: 1.1; }
+  .title .stamp {
+    display: inline-block; margin-top: .4em; padding: .05em .4em; border: 2px solid #b3122a; color: #b3122a;
+    transform: rotate(-6deg); letter-spacing: .1em; opacity: .85;
+  }
+
+  #lightbox {
+    position: fixed; inset: 0; z-index: 9000; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: .4rem; padding: 2rem; background: rgba(20, 12, 4, .82); cursor: zoom-out;
+  }
+  #lightbox[hidden] { display: none; }
+  #lightbox img { max-width: 100%; max-height: calc(100% - 3rem); border: .6rem solid #fbfaf6; border-bottom-width: .6rem; box-shadow: 0 20px 50px rgba(0,0,0,.6); }
+  #lightbox p { margin: 0; color: #fbfaf6; font-size: 1.8rem; }
+  .hint { position: fixed; right: .8rem; bottom: .5rem; z-index: 6000; margin: 0; font-size: 1.1rem; color: rgba(255, 245, 225, .75); pointer-events: none; }
+</style>
+</head>
+<body>
+<div id="board"><svg id="strings" aria-hidden="true"></svg></div>
+<div id="lightbox" hidden><img alt=""><p></p></div>
+<p class="hint">drag things around · click a photo</p>
+
+<script>
+"use strict";
+// Marius's gift: a detective's corkboard. A year of photos, pinned at angles, every one tied with red string
+// to the sticky note at the middle. Everything can be dragged around; clicking a photo shows it large.
+
+const PHOTOS = [                          // oldest first; the exhibit letters follow this order
+  { file: "img_9820.jpg",       when: "Nov '25" },
+  { file: "img_0646.jpg",       when: "Apr '26" },
+  { file: "img_1112.jpg",       when: "Jun '26" },
+  { file: "img_1331.jpg",       when: "Aug '26" },
+  { file: "img_1408.jpg",       when: "Aug '26" },
+  { file: "img_1537.jpg",       when: "Oct '26" },
+  { file: "img_1626.jpg",       when: "Oct '26" },
+  { file: "img_1666.jpg",       when: "Oct '26" },
+  { file: "img_1848.jpg",       when: "Nov '26" },
+  { file: "image000001.jpg",    when: "date unknown", letter: "?" },
+];
+const SIZES = {                           // width / height of each picture, so the layout is right before they load
+  "img_9820.jpg": 739 / 1600, "image000001.jpg": 4 / 3, "img_1112.jpg": 4 / 3, "img_1626.jpg": 4 / 3,
+};
+
+const board = document.getElementById("board"), svg = document.getElementById("strings");
+const lightbox = document.getElementById("lightbox");
+const rand = (a, b) => a + Math.random() * (b - a);
+const NOTE_Z = 6000;                      // the note stays above the strings (5000), which run in under it
+let zTop = 10;                            // the z-index for whatever was touched last
+
+// ── The things on the board ──
+const items = [];
+function add(kind, html, aspect) {        // aspect: width / height of the whole card, for the layout
+  const el = document.createElement("div");
+  el.className = "item " + kind;
+  el.innerHTML = `<div class="card">${html}</div><span class="pin"></span>`;
+  board.appendChild(el);
+  const item = { el, kind, aspect, x: 0, y: 0, w: 0, turn: rand(-8, 8), moved: false };
+  items.push(item);
+  return item;
+}
+
+const title = add("title", `<h1>CASE FILE:<br>FAROUK</h1>Subject turns 27.<br>Evidence collected by M.<br><span class="stamp">CLASSIFIED</span>`, 1.25);
+const photos = PHOTOS.map((p, i) => {
+  const letter = p.letter || String.fromCharCode(65 + i), a = SIZES[p.file] || 3 / 4;
+  const item = add("photo", `<img src="Marius/web/${p.file}" alt="Exhibit ${letter}" draggable="false"><div class="caption">Exhibit ${letter} · ${p.when}</div>`,
+                   a / (0.86 + 0.21 * a));   // the white frame and the caption make the card taller than the picture
+  item.photo = { src: `Marius/web/${p.file}`, label: `Exhibit ${letter} · ${p.when}` };
+  return item;
+});
+const note = add("note", `<b>x ≥ 27/2 + 7</b>`, 1.6);
+note.turn = rand(-4, 4);
+
+// ── Layout: a loose grid that fits the page, every card a little off and a little turned ──
+// The cards are a bit bigger than their cells, so they overlap the way things do on a real board.
+let laidOutFor = 0;
+function layout() {
+  const W = innerWidth, H = innerHeight;
+  const order = [title, ...photos];        // the note isn't in the grid: it is pinned on top, in the middle
+  let best = null;
+  for (let cols = 2; cols <= 6; cols++) {
+    const rows = Math.ceil(order.length / cols), cw = W / cols, ch = (H - 30) / rows;
+    const s = Math.min(cw * 1.02, ch * 1.12 * 0.78);    // the long side of a typical card
+    if (!best || s > best.s) best = { cols, rows, cw, ch, s };
+  }
+  const { cols, cw, ch, s } = best;
+  document.documentElement.style.setProperty("--cap", Math.max(13, s * 0.085) + "px");
+  document.documentElement.style.setProperty("--small", Math.max(11, s * 0.06) + "px");
+  document.documentElement.style.setProperty("--line", Math.max(14, s * 0.085) + "px");
+  document.documentElement.style.setProperty("--big", Math.max(20, s * 0.14) + "px");
+  order.forEach((item, i) => {
+    const col = i % cols, row = Math.floor(i / cols);
+    item.w = item === title ? s * 1.05 : item.aspect >= 1 ? s : s * item.aspect;
+    const hh = item.w / item.aspect;
+    item.x = col * cw + (cw - item.w) / 2 + rand(-cw, cw) * 0.12;
+    item.y = 18 + row * ch + (ch - hh) / 2 + rand(-ch, ch) * 0.1;
+    item.x = Math.min(Math.max(item.x, 4), W - item.w - 4);
+    item.y = Math.min(Math.max(item.y, 12), H - hh - 4);
+    item.el.style.width = item.w + "px";
+    item.el.style.zIndex = 1 + (i % 2);
+    place(item);
+  });
+  note.el.style.width = "auto";             // the note is as wide as its message, and sits where the strings meet
+  note.w = note.el.offsetWidth;
+  note.x = (W - note.w) / 2 + rand(-12, 12);
+  note.y = (H - note.el.offsetHeight) / 2 + rand(-10, 10);
+  note.el.style.zIndex = NOTE_Z;
+  place(note);
+  laidOutFor = W;
+  drawStrings();
+}
+function place(item) { item.el.style.transform = `translate(${item.x}px, ${item.y}px) rotate(${item.turn}deg)`; }
+
+// ── The red strings: from the note's pin to every photo's pin, sagging a little ──
+function pinOf(item) {                    // where the pin is, allowing for the card's turn about its top middle
+  const r = item.turn * Math.PI / 180, h = item.el.offsetHeight, ox = item.w / 2, oy = h * 0.08;
+  const dx = 0, dy = 2 - oy;              // the pin sits 2px into the card, above the turning point
+  return { x: item.x + ox + dx * Math.cos(r) - dy * Math.sin(r), y: item.y + oy + dx * Math.sin(r) + dy * Math.cos(r) };
+}
+function drawStrings() {
+  const n = pinOf(note);
+  svg.innerHTML = photos.map(p => {
+    const q = pinOf(p), mx = (n.x + q.x) / 2, my = (n.y + q.y) / 2 + Math.hypot(q.x - n.x, q.y - n.y) * 0.08;
+    return `<path d="M${n.x.toFixed(1)} ${n.y.toFixed(1)} Q${mx.toFixed(1)} ${my.toFixed(1)} ${q.x.toFixed(1)} ${q.y.toFixed(1)}"/>`;
+  }).join("");
+}
+
+// ── Dragging, and clicking a photo to see it large ──
+for (const item of items) {
+  item.el.addEventListener("pointerdown", e => {
+    if (e.button) return;
+    e.preventDefault();
+    item.el.setPointerCapture(e.pointerId);
+    item.el.classList.add("dragging");
+    item.el.style.zIndex = item === note ? NOTE_Z : ++zTop;
+    const start = { x: e.clientX, y: e.clientY, ix: item.x, iy: item.y };
+    let far = false;
+    const move = e => {
+      const dx = e.clientX - start.x, dy = e.clientY - start.y;
+      if (Math.hypot(dx, dy) > 5) far = true;
+      item.x = start.ix + dx; item.y = start.iy + dy;
+      place(item); drawStrings();
+    };
+    const up = () => {
+      item.el.classList.remove("dragging");
+      item.el.removeEventListener("pointermove", move);
+      item.el.removeEventListener("pointerup", up);
+      item.el.removeEventListener("pointercancel", up);
+      if (far) item.moved = true;
+      else if (item.photo) open(item.photo);
+    };
+    item.el.addEventListener("pointermove", move);
+    item.el.addEventListener("pointerup", up);
+    item.el.addEventListener("pointercancel", up);
+  });
+}
+function open(photo) {
+  lightbox.querySelector("img").src = photo.src;
+  lightbox.querySelector("p").textContent = photo.label;
+  lightbox.hidden = false;
+}
+lightbox.addEventListener("click", () => { lightbox.hidden = true; });
+addEventListener("keydown", e => { if (e.key === "Escape") lightbox.hidden = true; });
+
+// The strings follow the pins once the pictures have loaded and the cards have their real heights.
+for (const img of board.querySelectorAll("img")) img.addEventListener("load", drawStrings);
+document.fonts?.ready.then(drawStrings);
+// A real change of size lays the board out afresh (small ones, like a phone's address bar, don't).
+addEventListener("resize", () => { if (Math.abs(innerWidth - laidOutFor) > 60) layout(); else drawStrings(); });
+layout();
+</script>
+</body>
+</html>

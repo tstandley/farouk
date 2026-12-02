@@ -1,0 +1,5 @@
+# Photo originals: the site only uses the web-sized copies
+*.HEIC
+*.heic
+people/Marius/*
+!people/Marius/web/

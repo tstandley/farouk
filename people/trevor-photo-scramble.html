@@ -1,0 +1,725 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>From Trevor</title>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;600&family=Pacifico&display=swap" rel="stylesheet">
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; }
+  body {
+    font-family: "Fredoka", system-ui, sans-serif; color: #fff;
+    background: radial-gradient(ellipse at 50% 35%, #45207a 0%, #23104a 60%, #150829 100%);
+  }
+  #caption {
+    position: fixed; left: 0; right: 0; text-align: center; white-space: nowrap; pointer-events: none;
+    opacity: 0; transform: translateY(8px); transition: opacity .6s, transform .6s;
+  }
+  #caption.show { opacity: 1; transform: none; }
+  #caption .wish { font-family: "Pacifico", cursive; color: #ffd166; }
+  #caption .from { margin-left: .5em; font-size: .62em; color: #e9d5ff; }
+  canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+  #note {
+    position: fixed; inset: 0; display: flex; align-items: center; justify-content: center;
+    padding: 2rem; text-align: center; font-size: 1.15rem; color: #cdb7ee; pointer-events: none; transition: opacity .4s;
+  }
+  #note.hide { opacity: 0; }
+  #picker { position: fixed; top: 12px; right: 14px; display: flex; align-items: center; gap: .5rem; }
+  #picker button {
+    font: inherit; font-size: .85rem; color: #fff; cursor: pointer; white-space: nowrap;
+    padding: .35rem .85rem; border-radius: 999px; border: 1px solid rgba(255,255,255,.28);
+    background: rgba(35,16,74,.72); transition: background .2s;
+  }
+  #picker button:hover { background: rgba(255,255,255,.22); }
+  #picker button[hidden] { display: none; }
+  #pickerNote { font-size: .85rem; color: #ffd166; text-shadow: 0 1px 4px #150829; }
+</style>
+</head>
+<body>
+<div id="caption"><span class="wish">Happy Birthday, Farouk!</span><span class="from">— Trevor</span></div>
+<canvas id="stage"></canvas>
+<div id="note">🎁 Shaking the box…</div>
+<div id="picker">
+  <span id="pickerNote" role="status"></span>
+  <button id="useOriginal" type="button" hidden>↺ Original photo</button>
+  <button id="choosePhoto" type="button" title="The picture stays in your browser; it isn't uploaded anywhere">📷 Use your own photo</button>
+  <input id="photoFile" type="file" accept="image/*" hidden>
+</div>
+
+<script>
+"use strict";
+// How this works
+// ──────────────
+// 1. PLAN    Run the physics out of sight: pour N small shapes into the swinging frame, let them
+//            slosh about, then bring the lid down on them, recording where every piece is, frame
+//            by frame. Then pick one instant, while they are still moving, to be the picture.
+// 2. ASSIGN  Give each piece the bit of the photo that lies under it at that instant (turned to
+//            match the way it is facing there).
+// 3. REPLAY  Play the recording. The pieces slosh about as a scrambled mess, the picture comes
+//            together over the last second or two, and at that one instant they are the photo.
+//            It freezes there for a few seconds, then carries on and the floor drops open.
+//
+// The physics never looks at the photo, so choosing a different picture (the button in the corner)
+// only repeats step 2 and plays the same recording again from the start.
+//
+// How scrambled the pieces are, and for how long, comes from three things. They bounce without
+// losing speed and rub only slightly (GRIP), so while they have room they stay a lively, well
+// mixed fluid. Each time two rub they lose a little energy, and they touch far more often once
+// the lid has packed them together, so from then on they calm down quickly. The later the lid
+// closes (LID_FROM, LID_TO), the later the picture comes together.
+//
+// The physics is the small rigid-body simulation written out below. Pieces fly freely under
+// gravity; when two of them (or a piece and a wall) touch, they exchange a kick at the point of
+// contact, which changes both their motion and their spin. It is run once and recorded, and the
+// recording is what you watch; that is how step 2 can know where every piece is going to be.
+
+// ───────────────────────────── The world ─────────────────────────────
+// Seen from the side: gravity pulls down the screen (+y). The frame's floor, at rest, is the line
+// y = 0 from x = -CW/2 to CW/2, and it hangs from a pivot far above so it swings like a pendulum.
+const CW = 12;                        // inside width of the frame
+const WALL = 0.3, RAIL_HEIGHT = 24, PIVOT = 22;
+const N = 5800;                       // number of pieces (together they would cover about 5/6 of the photo)
+const HZ = 240, DT = 1 / HZ;          // physics steps per second (pieces are small and fast, so the steps are short)
+const FPS = 60, STEPS_PER_FRAME = HZ / FPS;   // how often the recording keeps a frame
+const GRAVITY = 3;                    // weak, so the pieces fill the frame instead of lying in a heap at the bottom
+const SIZE_MIN = 0.052, SIZE_MAX = 0.078;     // half the width of a piece
+const BOUNCE = 1;                     // share of its closing speed a collision gives back (1 = nothing lost)
+const GRIP = 0.01;                    // friction where two pieces, or a piece and a wall, rub (0 = perfectly slippery)
+const DRAG = 0;                       // air resistance: share of its speed a piece loses each second
+
+// Shapes at size 1 (null = disc), corners listed clockwise. A piece is one of these, scaled.
+function regular(sides, radius) {
+  const pts = [];
+  for (let k = 0; k < sides; k++) { const a = 2 * Math.PI * k / sides; pts.push(radius * Math.cos(a), radius * Math.sin(a)); }
+  return pts;
+}
+const DISC_RADIUS = 1.1, MAX_SIDES = 6;
+const SHAPES = [
+  null,
+  [-1, -1, 1, -1, 1, 1, -1, 1],                 // square
+  [-1.45, -0.7, 1.45, -0.7, 1.45, 0.7, -1.45, 0.7],   // bar
+  regular(3, 1.45), regular(5, 1.2), regular(6, 1.15),
+  [-1, -1, 1, -1, 1, 1, -1, 1],                 // squares twice as often, like the cubes in the Lionhead logo
+];
+// For each shape at size 1: its farthest point, its area (which stands in for its mass), and how
+// hard it is to spin (moment of inertia per unit of mass).
+const REACH = [], AREA = [], SPIN_INERTIA = [];
+for (const pts of SHAPES) {
+  if (!pts) { REACH.push(DISC_RADIUS); AREA.push(Math.PI * DISC_RADIUS * DISC_RADIUS); SPIN_INERTIA.push(DISC_RADIUS * DISC_RADIUS / 2); continue; }
+  let far = 0, twiceArea = 0, top = 0;
+  for (let k = 0; k < pts.length; k += 2) {
+    const m = (k + 2) % pts.length, ax = pts[k], ay = pts[k + 1], bx = pts[m], by = pts[m + 1], cross = Math.abs(ax * by - ay * bx);
+    far = Math.max(far, Math.hypot(ax, ay));
+    twiceArea += cross;
+    top += cross * (ax * ax + ay * ay + ax * bx + ay * by + bx * bx + by * by);
+  }
+  REACH.push(far); AREA.push(twiceArea / 2); SPIN_INERTIA.push(top / (6 * twiceArea));
+}
+const REACH_MAX = Math.max(...REACH) * SIZE_MAX;
+
+// Pieces drop in rows from above the top of the screen, between the rails wherever they have swung to.
+const ROW = 30, ROW_GAP = 0.3, ROW_EVERY = 3, DROP_FROM = -14.5, DROP_SPEED = 20;
+
+// The frame swings the whole time, widely at first and more gently towards the end. For most of
+// the show the lid sits high up the rails, so the pieces have more than twice the room they will
+// end up with. Then it comes down and packs them into a box exactly the size of the photo: the
+// frame's width, and PHOTO_HEIGHT above its floor. The photo is formed at SHOW_SECONDS, one of
+// the instants the frame swings through upright (a whole number of half swings), a little under
+// a second after the lid arrives. After that the floor hinges down to empty the box.
+const PHOTO_HEIGHT = CW * 3 / 4;
+const SWING_DEGREES = 9, SWING_PERIOD = 5, SHOW_SECONDS = 1.5 * SWING_PERIOD;
+const CALM_DEGREES = 1.5, CALM_FROM = 4.5, CALM_TO = 7;   // the swing eases down to this between these times
+const LID_HIGH = 20, LID_FROM = 5.2, LID_TO = 6.6;   // the lid waits this high above the floor, and comes down between these times
+const TRAP_OPEN = 1.5, TRAP_SECONDS = 0.5, DUMP_SECONDS = 2.5;
+const SHOW_STEPS = Math.round(SHOW_SECONDS * HZ), DUMP_STEPS = Math.round(DUMP_SECONDS * HZ);
+const SHOW_FRAMES = SHOW_STEPS / STEPS_PER_FRAME, FRAMES = (SHOW_STEPS + DUMP_STEPS) / STEPS_PER_FRAME + 1;
+
+function swingAt(t) {                 // the frame's angle
+  if (t >= SHOW_SECONDS) return 0;
+  let calm = Math.max(0, Math.min(1, (t - CALM_FROM) / (CALM_TO - CALM_FROM)));
+  calm = calm * calm * (3 - 2 * calm);
+  return (SWING_DEGREES + (CALM_DEGREES - SWING_DEGREES) * calm) * Math.PI / 180 * Math.sin(2 * Math.PI * t / SWING_PERIOD);
+}
+function lidAt(t) {                   // how high above the floor the underside of the lid is
+  let down = Math.max(0, Math.min(1, (t - LID_FROM) / (LID_TO - LID_FROM)));
+  down = down * down * (3 - 2 * down);
+  return LID_HIGH + (PHOTO_HEIGHT - LID_HIGH) * down;
+}
+function trapAt(t) {                  // how far the floor has hinged down
+  let open = Math.max(0, Math.min(1, (t - SHOW_SECONDS) / TRAP_SECONDS));
+  return TRAP_OPEN * open * open * (3 - 2 * open);
+}
+
+// Collision grid: only pieces in the same or neighbouring cells are tested against each other.
+const CELL = 2 * REACH_MAX + 0.01, GRID_X = -14, GRID_Y = -24, Y_GONE = 5;
+const COLS = Math.ceil(28 / CELL), ROWS = Math.ceil((Y_GONE - GRID_Y) / CELL);
+const MAX_PAIRS = N * 16;
+const UNTANGLE_PASSES = 1;
+const SAME = 0.004;                   // corners this close to equally deep count as touching together
+
+function seededRandom(seed) {         // mulberry32
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6D2B79F5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function createWorld(seed) {
+  const rng = seededRandom(seed), f = (n = N) => new Float64Array(n);
+  const w = {
+    step: 0, made: 0,
+    x: f(), y: f(), a: f(), vx: f(), vy: f(), va: f(),   // position, angle and their velocities
+    size: f(), reach: f(), im: f(), ii: f(),             // size, farthest point, 1/mass, 1/moment of inertia
+    sides: new Uint8Array(N), outline: [],               // sides = 0 for a disc
+    lx: f(N * MAX_SIDES), ly: f(N * MAX_SIDES),          // corners relative to the piece
+    wx: f(N * MAX_SIDES), wy: f(N * MAX_SIDES),          // corners in the world
+    nx: f(N * MAX_SIDES), ny: f(N * MAX_SIDES),          // outward direction of the edge after each corner
+    alive: new Uint8Array(N),
+    startX: f(), startA: f(), startVX: f(), startVY: f(), startVA: f(),
+    cellStart: new Int32Array(COLS * ROWS + 1), cellFill: new Int32Array(COLS * ROWS),
+    cellOf: new Int32Array(N), sorted: new Int32Array(N),
+    pairs: new Int32Array(MAX_PAIRS * 2), pairCount: 0,
+    hit: { nx: 0, ny: 0, px: 0, py: 0, depth: 0 },       // the latest contact found
+  };
+  const typicalMass = 4 * SIZE_MAX * SIZE_MAX;
+  for (let i = 0; i < N; i++) {
+    const kind = Math.floor(rng() * SHAPES.length), pts = SHAPES[kind], size = SIZE_MIN + (SIZE_MAX - SIZE_MIN) * rng();
+    w.size[i] = size; w.reach[i] = REACH[kind] * size;
+    w.im[i] = typicalMass / (AREA[kind] * size * size);
+    w.ii[i] = w.im[i] / (SPIN_INERTIA[kind] * size * size);
+    w.outline.push(pts ? Float32Array.from(pts, v => v * size) : null);
+    w.sides[i] = pts ? pts.length / 2 : 0;
+    for (let k = 0; k < w.sides[i]; k++) { w.lx[i * MAX_SIDES + k] = pts[k * 2] * size; w.ly[i * MAX_SIDES + k] = pts[k * 2 + 1] * size; }
+    w.startX[i] = ((i % ROW) - (ROW - 1) / 2) * ROW_GAP + (rng() - 0.5) * 0.08;
+    w.startA[i] = rng() * Math.PI * 2;
+    w.startVX[i] = (rng() - 0.5) * 2.4;
+    w.startVA[i] = (rng() - 0.5) * 10;
+    w.startVY[i] = DROP_SPEED * (0.8 + 0.4 * rng());
+  }
+  return w;
+}
+
+// Works out where piece i's corners and edge directions are from its position and angle.
+function placeCorners(w, i) {
+  const n = w.sides[i];
+  if (n === 0) return;
+  const o = i * MAX_SIDES, c = Math.cos(w.a[i]), s = Math.sin(w.a[i]), x = w.x[i], y = w.y[i];
+  for (let k = 0; k < n; k++) {
+    w.wx[o + k] = x + w.lx[o + k] * c - w.ly[o + k] * s;
+    w.wy[o + k] = y + w.lx[o + k] * s + w.ly[o + k] * c;
+  }
+  for (let k = 0; k < n; k++) {
+    const m = k + 1 < n ? k + 1 : 0, ex = w.wx[o + m] - w.wx[o + k], ey = w.wy[o + m] - w.wy[o + k], len = Math.sqrt(ex * ex + ey * ey);
+    w.nx[o + k] = ey / len; w.ny[o + k] = -ex / len;
+  }
+}
+
+function shift(w, i, dx, dy) {
+  w.x[i] += dx; w.y[i] += dy;
+  const o = i * MAX_SIDES;
+  for (let k = 0; k < w.sides[i]; k++) { w.wx[o + k] += dx; w.wy[o + k] += dy; }
+}
+
+function findPairs(w) {
+  const { x, y, reach, alive, cellStart, cellFill, cellOf, sorted, pairs } = w, n = w.made;
+  cellStart.fill(0);
+  for (let i = 0; i < n; i++) {
+    if (!alive[i]) continue;
+    let cx = Math.floor((x[i] - GRID_X) / CELL), cy = Math.floor((y[i] - GRID_Y) / CELL);
+    cx = cx < 0 ? 0 : cx >= COLS ? COLS - 1 : cx;
+    cy = cy < 0 ? 0 : cy >= ROWS ? ROWS - 1 : cy;
+    cellOf[i] = cy * COLS + cx;
+    cellStart[cellOf[i] + 1]++;
+  }
+  for (let c = 0; c < COLS * ROWS; c++) { cellStart[c + 1] += cellStart[c]; cellFill[c] = cellStart[c]; }
+  for (let i = 0; i < n; i++) if (alive[i]) sorted[cellFill[cellOf[i]]++] = i;
+
+  let count = 0;
+  const test = (i, j) => {
+    const dx = x[j] - x[i], dy = y[j] - y[i], rs = reach[i] + reach[j];
+    if (dx * dx + dy * dy < rs * rs && count < MAX_PAIRS) { pairs[count * 2] = i; pairs[count * 2 + 1] = j; count++; }
+  };
+  for (let cy = 0; cy < ROWS; cy++) {
+    for (let cx = 0; cx < COLS; cx++) {
+      const c = cy * COLS + cx, end = cellStart[c + 1];
+      for (let p = cellStart[c]; p < end; p++) {
+        const i = sorted[p];
+        for (let q = p + 1; q < end; q++) test(i, sorted[q]);
+        if (cx + 1 < COLS) for (let q = cellStart[c + 1]; q < cellStart[c + 2]; q++) test(i, sorted[q]);
+        if (cy + 1 < ROWS) {
+          const lo = c + COLS - (cx > 0 ? 1 : 0), hi = c + COLS + (cx + 1 < COLS ? 1 : 0);
+          for (let q = cellStart[lo]; q < cellStart[hi + 1]; q++) test(i, sorted[q]);
+        }
+      }
+    }
+  }
+  w.pairCount = count;
+}
+
+// ── Finding where two pieces touch. Each fills w.hit with the direction from i to j, the point
+//    of contact and how deeply they overlap, and returns false if they don't touch. ──
+
+// How far polygon b's nearest corner is beyond each edge of polygon a. Returns the largest such
+// gap (positive means some edge separates them) and remembers which edge gave it.
+let bestEdge = 0;
+function largestGap(w, a, b) {
+  const oa = a * MAX_SIDES, ob = b * MAX_SIDES, na = w.sides[a], nb = w.sides[b];
+  let best = -Infinity;
+  for (let k = 0; k < na; k++) {
+    const ex = w.nx[oa + k], ey = w.ny[oa + k], px = w.wx[oa + k], py = w.wy[oa + k];
+    let nearest = Infinity;
+    for (let m = 0; m < nb; m++) { const d = (w.wx[ob + m] - px) * ex + (w.wy[ob + m] - py) * ey; if (d < nearest) nearest = d; }
+    if (nearest > best) { best = nearest; bestEdge = k; if (best > 0) return best; }
+  }
+  return best;
+}
+
+function touchPolygons(w, i, j) {
+  const gapI = largestGap(w, i, j), edgeI = bestEdge;
+  if (gapI > 0) return false;
+  const gapJ = largestGap(w, j, i), edgeJ = bestEdge;
+  if (gapJ > 0) return false;
+  // The edge that is least overlapped gives the direction to push; the other piece's deepest
+  // corner (or the middle of its edge, if two corners are equally deep) is where they touch.
+  const fromI = gapI >= gapJ, ref = fromI ? i : j, other = fromI ? j : i, edge = fromI ? edgeI : edgeJ;
+  const o = ref * MAX_SIDES + edge, ex = w.nx[o], ey = w.ny[o], px = w.wx[o], py = w.wy[o];
+  const oo = other * MAX_SIDES, n = w.sides[other];
+  let deepest = Infinity;
+  for (let m = 0; m < n; m++) { const d = (w.wx[oo + m] - px) * ex + (w.wy[oo + m] - py) * ey; if (d < deepest) deepest = d; }
+  let sx = 0, sy = 0, count = 0;
+  for (let m = 0; m < n; m++) {
+    const d = (w.wx[oo + m] - px) * ex + (w.wy[oo + m] - py) * ey;
+    if (d < deepest + SAME) { sx += w.wx[oo + m]; sy += w.wy[oo + m]; count++; }
+  }
+  const hit = w.hit;
+  hit.nx = fromI ? ex : -ex; hit.ny = fromI ? ey : -ey;
+  hit.px = sx / count; hit.py = sy / count; hit.depth = -deepest;
+  return true;
+}
+
+// Disc d against polygon p. The direction found points from the polygon to the disc.
+function touchDiscPolygon(w, d, p) {
+  const o = p * MAX_SIDES, n = w.sides[p], cx = w.x[d], cy = w.y[d], R = w.reach[d];
+  let best = -Infinity, edge = 0;
+  for (let k = 0; k < n; k++) {
+    const gap = (cx - w.wx[o + k]) * w.nx[o + k] + (cy - w.wy[o + k]) * w.ny[o + k];
+    if (gap > R) return false;
+    if (gap > best) { best = gap; edge = k; }
+  }
+  const m = edge + 1 < n ? edge + 1 : 0;
+  const ax = w.wx[o + edge], ay = w.wy[o + edge], bx = w.wx[o + m], by = w.wy[o + m];
+  const along = (cx - ax) * (bx - ax) + (cy - ay) * (by - ay), back = (cx - bx) * (ax - bx) + (cy - by) * (ay - by);
+  const hit = w.hit;
+  if (best > 0 && (along <= 0 || back <= 0)) {             // nearest to a corner
+    const qx = along <= 0 ? ax : bx, qy = along <= 0 ? ay : by, dx = cx - qx, dy = cy - qy, d2 = dx * dx + dy * dy;
+    if (d2 > R * R || d2 === 0) return false;
+    const dist = Math.sqrt(d2);
+    hit.nx = dx / dist; hit.ny = dy / dist; hit.px = qx; hit.py = qy; hit.depth = R - dist;
+  } else {                                                 // nearest to the flat of an edge
+    hit.nx = w.nx[o + edge]; hit.ny = w.ny[o + edge];
+    hit.px = cx - hit.nx * best; hit.py = cy - hit.ny * best; hit.depth = R - best;
+  }
+  return true;
+}
+
+function touch(w, i, j) {
+  const hit = w.hit, discI = w.sides[i] === 0, discJ = w.sides[j] === 0;
+  if (discI && discJ) {
+    const dx = w.x[j] - w.x[i], dy = w.y[j] - w.y[i], rs = w.reach[i] + w.reach[j], d2 = dx * dx + dy * dy;
+    if (d2 >= rs * rs || d2 === 0) return false;
+    const d = Math.sqrt(d2);
+    hit.nx = dx / d; hit.ny = dy / d; hit.depth = rs - d;
+    hit.px = w.x[i] + hit.nx * w.reach[i]; hit.py = w.y[i] + hit.ny * w.reach[i];
+    return true;
+  }
+  if (discI) { if (!touchDiscPolygon(w, i, j)) return false; hit.nx = -hit.nx; hit.ny = -hit.ny; return true; }
+  if (discJ) return touchDiscPolygon(w, j, i);
+  return touchPolygons(w, i, j);
+}
+
+// ── What a collision does. This is the standard rigid-body rule: equal and opposite kicks at the
+//    point of contact, sized so the two surfaces part at BOUNCE times the speed they met at. ──
+
+// Piece i meets piece j at w.hit.
+function collide(w, i, j) {
+  const { vx, vy, va, im, ii } = w, { nx, ny, px, py } = w.hit;
+  const ax = px - w.x[i], ay = py - w.y[i], bx = px - w.x[j], by = py - w.y[j];
+  // speed of j's contact point relative to i's, along the push direction (negative = closing)
+  const closing = ((vx[j] - va[j] * by) - (vx[i] - va[i] * ay)) * nx + ((vy[j] + va[j] * bx) - (vy[i] + va[i] * ax)) * ny;
+  if (closing >= 0) return;
+  const leverA = ax * ny - ay * nx, leverB = bx * ny - by * nx;
+  const kick = -(1 + BOUNCE) * closing / (im[i] + im[j] + ii[i] * leverA * leverA + ii[j] * leverB * leverB);
+  vx[i] -= kick * im[i] * nx; vy[i] -= kick * im[i] * ny; va[i] -= kick * ii[i] * leverA;
+  vx[j] += kick * im[j] * nx; vy[j] += kick * im[j] * ny; va[j] += kick * ii[j] * leverB;
+  if (GRIP > 0) {                                          // friction along the touching surfaces
+    const tx = -ny, ty = nx;
+    const slide = ((vx[j] - va[j] * by) - (vx[i] - va[i] * ay)) * tx + ((vy[j] + va[j] * bx) - (vy[i] + va[i] * ax)) * ty;
+    const armA = ax * ty - ay * tx, armB = bx * ty - by * tx;
+    let rub = -slide / (im[i] + im[j] + ii[i] * armA * armA + ii[j] * armB * armB);
+    const most = GRIP * kick;
+    rub = rub > most ? most : rub < -most ? -most : rub;
+    vx[i] -= rub * im[i] * tx; vy[i] -= rub * im[i] * ty; va[i] -= rub * ii[i] * armA;
+    vx[j] += rub * im[j] * tx; vy[j] += rub * im[j] * ty; va[j] += rub * ii[j] * armB;
+  }
+}
+
+// Keeps piece i on the right side of a flat wall and bounces it off. The wall is the line where
+// (ux, uy)·p = limit, and pieces must stay where that is smaller. The wall may be moving: turning
+// about (cx, cy) at `spin`, and sliding along (ux, uy) at `slide`.
+function wall(w, i, ux, uy, limit, cx, cy, spin, slide) {
+  const { vx, vy, va, im, ii } = w, n = w.sides[i];
+  let far, px, py;
+  if (n === 0) {
+    far = w.x[i] * ux + w.y[i] * uy + w.reach[i];
+    px = w.x[i] + ux * w.reach[i]; py = w.y[i] + uy * w.reach[i];
+  } else {
+    const o = i * MAX_SIDES;
+    far = -Infinity;
+    for (let k = 0; k < n; k++) { const d = w.wx[o + k] * ux + w.wy[o + k] * uy; if (d > far) far = d; }
+    if (far <= limit) return;
+    let sx = 0, sy = 0, count = 0;
+    for (let k = 0; k < n; k++) {
+      if (w.wx[o + k] * ux + w.wy[o + k] * uy > far - SAME) { sx += w.wx[o + k]; sy += w.wy[o + k]; count++; }
+    }
+    px = sx / count; py = sy / count;
+  }
+  if (far <= limit) return;
+  const over = far - limit;
+  shift(w, i, -ux * over, -uy * over);
+  px -= ux * over; py -= uy * over;
+  const ax = px - w.x[i], ay = py - w.y[i];
+  const wallVX = -spin * (py - cy) + slide * ux, wallVY = spin * (px - cx) + slide * uy;
+  const closing = (vx[i] - va[i] * ay - wallVX) * ux + (vy[i] + va[i] * ax - wallVY) * uy;
+  if (closing <= 0) return;
+  const lever = ax * uy - ay * ux;
+  const kick = (1 + BOUNCE) * closing / (im[i] + ii[i] * lever * lever);
+  vx[i] -= kick * im[i] * ux; vy[i] -= kick * im[i] * uy; va[i] -= kick * ii[i] * lever;
+  if (GRIP > 0) {                                          // friction where the piece rubs along the wall
+    const tx = -uy, ty = ux, arm = ax * ty - ay * tx;
+    const sliding = (vx[i] - va[i] * ay - wallVX) * tx + (vy[i] + va[i] * ax - wallVY) * ty;
+    let rub = -sliding / (im[i] + ii[i] * arm * arm);
+    const most = GRIP * kick;
+    rub = rub > most ? most : rub < -most ? -most : rub;
+    vx[i] += rub * im[i] * tx; vy[i] += rub * im[i] * ty; va[i] += rub * ii[i] * arm;
+  }
+}
+
+// One step of physics: more pieces arrive, everything flies on, then collisions are dealt with.
+function stepWorld(w) {
+  const { x, y, a, vx, vy, va, im, alive, pairs } = w;
+  const before = w.step * DT, t = before + DT;
+  if (w.step % ROW_EVERY === 0) {
+    const lean = -(PIVOT + DROP_FROM) * Math.sin(swingAt(before));   // where the frame's centre line is at that height
+    for (let c = 0; c < ROW && w.made < N; c++, w.made++) {
+      const i = w.made;
+      x[i] = w.startX[i] + lean; y[i] = DROP_FROM; a[i] = w.startA[i];
+      vx[i] = w.startVX[i]; vy[i] = w.startVY[i]; va[i] = w.startVA[i];
+      alive[i] = 1;
+    }
+  }
+  const n = w.made, keep = 1 - DRAG * DT;
+  for (let i = 0; i < n; i++) {
+    if (!alive[i]) continue;
+    vx[i] *= keep; vy[i] = (vy[i] + GRAVITY * DT) * keep;
+    x[i] += vx[i] * DT; y[i] += vy[i] * DT; a[i] += va[i] * DT;
+    if (y[i] > Y_GONE) { alive[i] = 0; continue; }         // fallen out of sight
+    placeCorners(w, i);
+  }
+
+  findPairs(w);
+  let touching = 0;
+  for (let k = 0; k < w.pairCount; k++) {
+    const i = pairs[k * 2], j = pairs[k * 2 + 1];
+    if (!touch(w, i, j)) continue;
+    collide(w, i, j);
+    const hit = w.hit, apart = hit.depth / (im[i] + im[j]);  // un-overlap them, the lighter one moving more
+    shift(w, i, -hit.nx * apart * im[i], -hit.ny * apart * im[i]);
+    shift(w, j, hit.nx * apart * im[j], hit.ny * apart * im[j]);
+    pairs[touching * 2] = i; pairs[touching * 2 + 1] = j; touching++;
+  }
+  // Where pieces are crowded, pushing one pair apart shoves them into their other neighbours, so
+  // go round the touching pairs a few more times to work the overlaps out.
+  for (let pass = 0; pass < UNTANGLE_PASSES; pass++) {
+    for (let k = 0; k < touching; k++) {
+      const i = pairs[k * 2], j = pairs[k * 2 + 1];
+      if (!touch(w, i, j)) continue;
+      const hit = w.hit, apart = hit.depth / (im[i] + im[j]);
+      shift(w, i, -hit.nx * apart * im[i], -hit.ny * apart * im[i]);
+      shift(w, j, hit.nx * apart * im[j], hit.ny * apart * im[j]);
+    }
+  }
+
+  // The frame: two rails, the floor and the lid, all swinging about the pivot at (0, -PIVOT).
+  // (ex, ey) are the frame's own across and down directions.
+  const angle = swingAt(t), spin = (angle - swingAt(before)) / DT;
+  const exx = Math.cos(angle), exy = Math.sin(angle), eyx = -exy, eyy = exx;
+  const acrossP = -PIVOT * exy, downP = -PIVOT * eyy;      // the pivot, measured along those directions
+  const lid = lidAt(t), lidSpeed = (lid - lidAt(before)) / DT;
+  const trap = trapAt(t), trapSpin = (trap - trapAt(before)) / DT;
+  const fx = Math.cos(trap), fy = Math.sin(trap);          // along the opened floor, from its hinge at (-CW/2, 0)
+  for (let i = 0; i < n; i++) {
+    if (!alive[i]) continue;
+    const down = x[i] * eyx + y[i] * eyy - downP;          // how far below the pivot
+    if (down < PIVOT + 0.2) {                              // the rails end at the floor
+      wall(w, i, exx, exy, acrossP + CW / 2, 0, -PIVOT, spin, 0);
+      wall(w, i, -exx, -exy, -acrossP + CW / 2, 0, -PIVOT, spin, 0);
+    }
+    wall(w, i, -eyx, -eyy, -(downP + PIVOT - lid), 0, -PIVOT, spin, lidSpeed);
+    if (trap === 0) wall(w, i, eyx, eyy, downP + PIVOT, 0, -PIVOT, spin, 0);
+    else {
+      // The floor has swung down about its hinge and is only CW long, so it only stops pieces
+      // that are over it and haven't already got past.
+      const hx = x[i] + CW / 2, hy = y[i], along = hx * fx + hy * fy, below = -hx * fy + hy * fx;
+      if (along > -0.2 && along < CW + 0.2 && below < 0.5) wall(w, i, -fy, fx, CW / 2 * fy, -CW / 2, 0, trapSpin, 0);
+    }
+  }
+  w.step++;
+}
+
+// ───────────────────── Planning: the hidden, recorded run ─────────────────────
+// recording[frame * N * 3 + piece * 3] = x, y, angle
+function startPlanning(seed) { return { seed, world: null, plan: null, recording: new Float32Array(FRAMES * N * 3).fill(-1000) }; }
+
+function record(job) {
+  const w = job.world, rec = job.recording, base = (w.step / STEPS_PER_FRAME) * N * 3;
+  for (let i = 0; i < w.made; i++) { rec[base + i * 3] = w.x[i]; rec[base + i * 3 + 1] = w.y[i]; rec[base + i * 3 + 2] = w.a[i]; }
+}
+
+// Works on a plan for a few milliseconds; returns true once it is ready.
+function workOn(job, budgetMs) {
+  if (job.plan) return true;
+  if (!job.world) job.world = createWorld(job.seed);
+  const w = job.world, total = SHOW_STEPS + DUMP_STEPS, until = performance.now() + budgetMs;
+  do {
+    stepWorld(w);
+    if (w.step % STEPS_PER_FRAME === 0) record(job);
+  } while (w.step < total && performance.now() < until);
+  if (w.step < total) return false;
+  // The picture is the frame recorded at SHOW_SECONDS.
+  job.plan = { recording: job.recording, at: SHOW_FRAMES * N * 3, size: w.size, reach: w.reach, outline: w.outline };
+  job.world = null;
+  return true;
+}
+
+// ───────────────────────────── Drawing ─────────────────────────────
+const stage = document.getElementById("stage"), ctx = stage.getContext("2d");
+const caption = document.getElementById("caption"), note = document.getElementById("note");
+const defaultPhoto = new Image();
+let photo = defaultPhoto;             // the picture in use: the default, or one the viewer has chosen
+let photoReady = false;
+
+// What the screen shows of the world: the frame with room to swing, a little air above, the caption below.
+const VIEW_HALF_WIDTH = CW / 2 + WALL + PIVOT * Math.sin(SWING_DEGREES * Math.PI / 180) + 0.4, VIEW_TOP = -10.6, VIEW_BOTTOM = 2.1;
+const view = { cw: 1, ch: 1, dpr: 1, s: 1, ox: 0, oy: 0 };   // device px = origin + world * s
+
+function layout() {
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  const cw = Math.max(1, Math.round(innerWidth * dpr)), ch = Math.max(1, Math.round(innerHeight * dpr));
+  stage.width = cw; stage.height = ch;
+  const s = Math.min(cw / (2 * VIEW_HALF_WIDTH), ch / (VIEW_BOTTOM - VIEW_TOP));
+  Object.assign(view, { cw, ch, dpr, s, ox: Math.round(cw / 2), oy: Math.round(ch / 2 - (VIEW_TOP + VIEW_BOTTOM) / 2 * s) });
+  caption.style.top = ((view.oy + (WALL + 0.25) * s) / dpr) + "px";
+  caption.style.fontSize = Math.max(14, Math.min(44, 0.75 * s / dpr)) + "px";
+}
+
+// Cuts one sprite per piece out of the photo, each drawn the way it lies in the finished picture.
+function buildSprites(plan) {
+  const { s, ox, oy } = view, rec = plan.recording, at = plan.at;
+  const IW = Math.round(CW * s), IX = ox - Math.round(CW * s / 2), IY = Math.round(oy - PHOTO_HEIGHT * s), IH = Math.max(1, oy - IY);
+
+  const shown = document.createElement("canvas");          // the photo at exactly the size it is shown
+  shown.width = IW; shown.height = IH;
+  const sctx = shown.getContext("2d");
+  sctx.imageSmoothingQuality = "high";
+  // A picture that isn't the box's shape is cropped: evenly off both sides if it is too wide, and
+  // mostly off the bottom if it is too tall (faces tend to be in the upper part).
+  let sw = photo.naturalWidth, sh = photo.naturalHeight, sx = 0, sy = 0;
+  if (IW / IH < sw / sh) { const full = sw; sw = sh * IW / IH; sx = (full - sw) / 2; }
+  else { const full = sh; sh = sw * IH / IW; sy = (full - sh) * 0.25; }
+  sctx.drawImage(photo, sx, sy, sw, sh, 0, 0, IW, IH);
+
+  // Each sprite's box on screen in the finished picture, snapped to whole pixels so the photo stays sharp.
+  const PAD = 2, boxes = [];
+  let area = 0;
+  for (let i = 0; i < N; i++) {
+    const cx = ox + rec[at + i * 3] * s, cy = oy + rec[at + i * 3 + 1] * s, R = plan.reach[i] * s;
+    const x0 = Math.floor(cx - R) - PAD, y0 = Math.floor(cy - R) - PAD;
+    const b = { cx, cy, x0, y0, bw: Math.ceil(cx + R) + PAD - x0, bh: Math.ceil(cy + R) + PAD - y0 };
+    boxes.push(b); area += b.bw * b.bh;
+  }
+  const atlasW = Math.min(4096, Math.max(512, 2 ** Math.ceil(Math.log2(Math.sqrt(area) * 1.2))));
+  let ax = 0, ay = 0, rowH = 0;
+  for (const b of boxes) {
+    if (ax + b.bw > atlasW) { ax = 0; ay += rowH; rowH = 0; }
+    b.ax = ax; b.ay = ay; ax += b.bw; rowH = Math.max(rowH, b.bh);
+  }
+  const atlas = document.createElement("canvas");
+  atlas.width = atlasW; atlas.height = ay + rowH;
+  const actx = atlas.getContext("2d");
+
+  const sp = {
+    atlas, IX, IY, IW, IH,
+    sx: new Float64Array(N), sy: new Float64Array(N), sw: new Float64Array(N), sh: new Float64Array(N),
+    dx: new Float64Array(N), dy: new Float64Array(N),      // sprite corner relative to the piece's centre
+  };
+  for (let i = 0; i < N; i++) {
+    const b = boxes[i], offX = b.ax - b.x0, offY = b.ay - b.y0, pts = plan.outline[i];
+    const angle = rec[at + i * 3 + 2], c = Math.cos(angle), sn = Math.sin(angle);
+    actx.save();
+    actx.beginPath();
+    if (!pts) actx.arc(b.cx + offX, b.cy + offY, DISC_RADIUS * plan.size[i] * s, 0, Math.PI * 2);
+    else {
+      for (let k = 0; k < pts.length; k += 2) {
+        const lx = pts[k] * s, ly = pts[k + 1] * s;
+        actx[k ? "lineTo" : "moveTo"](b.cx + lx * c - ly * sn + offX, b.cy + lx * sn + ly * c + offY);
+      }
+      actx.closePath();
+    }
+    actx.clip();
+    actx.fillStyle = "#ffd166";                            // any part of a piece that is off the photo at that instant is plain gold
+    actx.fillRect(b.ax, b.ay, b.bw, b.bh);
+    const u0 = Math.max(0, b.x0 - IX), v0 = Math.max(0, b.y0 - IY);
+    const u1 = Math.min(IW, b.x0 + b.bw - IX), v1 = Math.min(IH, b.y0 + b.bh - IY);
+    if (u1 > u0 && v1 > v0) actx.drawImage(shown, u0, v0, u1 - u0, v1 - v0, u0 + IX + offX, v0 + IY + offY, u1 - u0, v1 - v0);
+    actx.restore();
+    sp.sx[i] = b.ax; sp.sy[i] = b.ay; sp.sw[i] = b.bw; sp.sh[i] = b.bh;
+    sp.dx[i] = b.x0 - b.cx; sp.dy[i] = b.y0 - b.cy;
+  }
+  return sp;
+}
+
+// phase "play": t (time in the recording) runs from 0 through the show and stops dead at
+// SHOW_SECONDS; it waits there for the hold, then runs on through the dump.
+const HOLD_SECONDS = 4.5;
+const app = { phase: "planning", t: 0, held: 0, job: startPlanning(1), plan: null, sprites: null };
+
+function tick(dt) {
+  if (app.phase === "planning") {
+    if (photoReady) {
+      if (workOn(app.job, 14)) {
+        app.plan = app.job.plan; app.job = null;
+        app.sprites = buildSprites(app.plan);
+        app.phase = "play"; app.t = 0; app.held = 0;
+        note.classList.add("hide");
+      } else note.textContent = "🎁 Shaking the box… " + Math.round(app.job.world.step / (SHOW_STEPS + DUMP_STEPS) * 100) + "%";
+    }
+  } else if (app.t < SHOW_SECONDS) {
+    app.t = Math.min(SHOW_SECONDS, app.t + dt);
+    if (app.t === SHOW_SECONDS) { app.held = 0; caption.classList.add("show"); }
+  } else if (app.held < HOLD_SECONDS) {
+    app.held += dt;
+    if (app.held >= HOLD_SECONDS) caption.classList.remove("show");
+  } else {
+    app.t += dt;
+    if (app.t >= SHOW_SECONDS + DUMP_SECONDS) app.t = 0;   // and round again
+  }
+  render();
+}
+
+function render() {
+  const { cw, ch, s, ox, oy } = view;
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.clearRect(0, 0, cw, ch);
+  const plan = app.plan, sp = app.sprites;
+  if (!plan) return;
+  const t = app.t, angle = swingAt(t), ca = Math.cos(angle), sa = Math.sin(angle), px = ox, py = oy - PIVOT * s;   // the pivot, on screen
+
+  // the inside of the frame, below the lid
+  const lidY = (PIVOT - lidAt(t)) * s;                     // in the frame's own coordinates: origin at the pivot, floor at PIVOT
+  ctx.setTransform(ca, sa, -sa, ca, px, py);
+  ctx.fillStyle = "rgba(10, 4, 24, .5)";
+  ctx.fillRect(-CW / 2 * s, lidY, CW * s, PIVOT * s - lidY);
+
+  // Pieces, blended between the two recorded frames either side of now.
+  const rec = plan.recording, at = plan.at, f = Math.min(FRAMES - 1.001, t * FPS), f0 = Math.floor(f), mix = f - f0;
+  const A = f0 * N * 3, B = A + N * 3;
+  for (let i = 0; i < N; i++) {
+    const k = i * 3;
+    if (rec[B + k + 1] < -500) continue;                   // not dropped yet
+    let x, y, a;
+    if (rec[A + k + 1] < -500) { x = rec[B + k]; y = rec[B + k + 1]; a = rec[B + k + 2]; }
+    else {
+      x = rec[A + k] + (rec[B + k] - rec[A + k]) * mix; y = rec[A + k + 1] + (rec[B + k + 1] - rec[A + k + 1]) * mix;
+      let turn = rec[B + k + 2] - rec[A + k + 2];          // angles wrap round, so take the short way
+      if (turn > Math.PI) turn -= 2 * Math.PI; else if (turn < -Math.PI) turn += 2 * Math.PI;
+      a = rec[A + k + 2] + turn * mix;
+    }
+    const rel = a - rec[at + k + 2], c = Math.cos(rel), sn = Math.sin(rel);   // its turn relative to the finished picture
+    ctx.setTransform(c, sn, -sn, c, ox + x * s, oy + y * s);
+    ctx.drawImage(sp.atlas, sp.sx[i], sp.sy[i], sp.sw[i], sp.sh[i], sp.dx[i], sp.dy[i], sp.sw[i], sp.sh[i]);
+  }
+
+  // rails, then the floor on its hinge
+  ctx.setTransform(ca, sa, -sa, ca, px, py);
+  const gold = ctx.createLinearGradient(-CW / 2 * s, (PIVOT - 10) * s, CW / 2 * s, PIVOT * s);
+  gold.addColorStop(0, "#ffe9ad"); gold.addColorStop(0.5, "#ffd166"); gold.addColorStop(1, "#eda23a");
+  ctx.fillStyle = gold;
+  ctx.globalAlpha = 0.28;                                  // above the lid the rails are only faint guides
+  ctx.fillRect((-CW / 2 - WALL) * s, (PIVOT - RAIL_HEIGHT) * s, WALL * s, RAIL_HEIGHT * s - (PIVOT * s - lidY));
+  ctx.fillRect(CW / 2 * s, (PIVOT - RAIL_HEIGHT) * s, WALL * s, RAIL_HEIGHT * s - (PIVOT * s - lidY));
+  ctx.globalAlpha = 1;
+  ctx.fillRect((-CW / 2 - WALL) * s, lidY - WALL * s, (CW + 2 * WALL) * s, WALL * s);   // the lid
+  ctx.fillRect((-CW / 2 - WALL) * s, lidY, WALL * s, PIVOT * s - lidY);
+  ctx.fillRect(CW / 2 * s, lidY, WALL * s, PIVOT * s - lidY);
+  ctx.translate(-CW / 2 * s, PIVOT * s);
+  ctx.rotate(trapAt(t));
+  ctx.fillRect(-WALL * s, 0, (CW + 2 * WALL) * s, WALL * s);
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+}
+
+// ───────────────────────────── Start-up ─────────────────────────────
+defaultPhoto.onload = () => { photoReady = true; };
+defaultPhoto.onerror = () => { note.textContent = "Couldn't load the photo (trevor-photo.jpg)."; };
+defaultPhoto.src = "trevor-photo.jpg";
+
+// Choosing your own picture. Every time the page is opened it starts with the default again.
+const fileInput = document.getElementById("photoFile"), pickerNote = document.getElementById("pickerNote");
+const useOriginal = document.getElementById("useOriginal");
+let chosenUrl = null;                 // address of the chosen picture, kept so it can be let go of later
+
+function usePhoto(img, url) {
+  if (chosenUrl) URL.revokeObjectURL(chosenUrl);
+  chosenUrl = url;
+  photo = img;
+  useOriginal.hidden = img === defaultPhoto;
+  pickerNote.textContent = "";
+  if (!app.plan) return;              // still shaking the box: the first run will start with this picture
+  app.sprites = buildSprites(app.plan);
+  app.t = 0; app.held = 0;            // and play it again from the pour
+  caption.classList.remove("show");
+}
+
+document.getElementById("choosePhoto").addEventListener("click", () => fileInput.click());
+fileInput.addEventListener("change", () => {
+  const file = fileInput.files[0];
+  fileInput.value = "";               // so that picking the same file again still counts as a change
+  if (!file) return;
+  const url = URL.createObjectURL(file), img = new Image();
+  img.onload = () => usePhoto(img, url);
+  img.onerror = () => {
+    URL.revokeObjectURL(url);
+    pickerNote.textContent = "Couldn't open that file as a picture. Try a JPG or PNG.";
+  };
+  img.src = url;
+});
+useOriginal.addEventListener("click", () => usePhoto(defaultPhoto, null));
+
+layout();
+let resizeTimer = 0;
+addEventListener("resize", () => {
+  clearTimeout(resizeTimer);
+  resizeTimer = setTimeout(() => { layout(); if (app.plan) app.sprites = buildSprites(app.plan); render(); }, 120);
+});
+
+let lastFrame = performance.now();
+requestAnimationFrame(function loop(now) {
+  tick(Math.min(0.05, Math.max(0, (now - lastFrame) / 1000)));
+  lastFrame = now;
+  requestAnimationFrame(loop);
+});
+</script>
+</body>
+</html>

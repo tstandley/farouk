@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Happy Birthday, Farouk! 🎉</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body {
+    font-family: "Fredoka", system-ui, -apple-system, "Segoe UI", sans-serif;
+    background: #2b1055;
+    background: linear-gradient(160deg, #2b1055 0%, #5b2a86 45%, #d6457b 100%);
+    display: flex; flex-direction: column; color: #fff;
+  }
+  nav {
+    display: flex; align-items: center; gap: .4rem; flex-wrap: wrap;
+    padding: .7rem 1rem; justify-content: center;
+  }
+  .brand { font-weight: 700; font-size: 1.15rem; margin-right: .8rem; white-space: nowrap; }
+  nav button {
+    font: inherit; font-size: 1rem; border: 1px solid rgba(255,255,255,.25);
+    border-radius: 999px; padding: .45rem 1.15rem; cursor: pointer;
+    background: rgba(255,255,255,.08); color: #fff;
+    transition: background .2s, transform .15s, color .2s;
+  }
+  nav button:hover { background: rgba(255,255,255,.2); transform: translateY(-1px); }
+  nav button.active { background: #ffd166; color: #3a1a5c; border-color: #ffd166; font-weight: 600; }
+  .count {
+    display: inline-block; margin-left: .45rem; min-width: 1.5em; padding: 0 .4em;
+    border-radius: 999px; font-size: .78em; font-weight: 600; background: rgba(255,255,255,.22);
+  }
+  .active .count { background: rgba(58,26,92,.16); }
+  .projects {
+    align-self: center; display: flex; flex-wrap: wrap; justify-content: center; gap: .2rem;
+    margin: 0 1rem .7rem; padding: .25rem; border-radius: 1.3rem; background: rgba(0,0,0,.22);
+  }
+  .projects[hidden] { display: none; }
+  .projects button {
+    font: inherit; font-size: .92rem; border: none; border-radius: 999px; padding: .32rem 1rem;
+    cursor: pointer; background: transparent; color: rgba(255,255,255,.8);
+    transition: background .2s, color .2s;
+  }
+  .projects button:hover { background: rgba(255,255,255,.14); color: #fff; }
+  .projects button.active { background: #fff; color: #3a1a5c; font-weight: 600; }
+  main { flex: 1; padding: 0 1rem 1rem; display: flex; }
+  iframe {
+    flex: 1; width: 100%; border: none; border-radius: 20px; background: #fff;
+    box-shadow: 0 12px 40px rgba(0,0,0,.35);
+  }
+  /* For testing: sits in the margin under the page. */
+  .reset {
+    position: fixed; right: 1.4rem; bottom: 1px; font: inherit; font-size: .65rem; line-height: 1; padding: 1px .6em 2px;
+    border: 1px solid rgba(255,255,255,.3); border-radius: 999px; background: rgba(0,0,0,.25); color: rgba(255,255,255,.75); cursor: pointer;
+  }
+  .reset:hover { background: rgba(0,0,0,.45); color: #fff; }
+  @media (max-width: 600px) { .brand { width: 100%; text-align: center; margin: 0 0 .3rem; } }
+</style>
+</head>
+<body>
+<nav id="tabs"><span class="brand">🎂 Farouk's Birthday</span></nav>
+<div id="projects" class="projects" hidden></div>
+<main><iframe id="frame" title="Birthday card page"></iframe></main>
+<button class="reset" id="reset" type="button" title="For testing: take the candles off the cake, un-pop every balloon and hide the tabs again">Reset</button>
+
+<script>
+  // ── One entry per person. Files live in people/. Home stays first. ──
+  // Every gift starts as a balloon on the home page, so someone with three projects has three balloons.
+  // A person's tab appears once one of their balloons has been popped, and each project joins their
+  // tab as its own balloon is popped.
+  // One project:       { name: "Trevor", file: "trevor.html" },
+  // Several projects:  { name: "Trevor", projects: [
+  //                      { title: "Birthday Poem", file: "trevor-poem.html" },
+  //                      { title: "Mini Game",     file: "trevor-game.html" },
+  //                    ] },
+  const PEOPLE = [
+    { name: "Home",   file: "home.html" },
+    { name: "Trevor", projects: [
+      { title: "Photo Scramble", file: "trevor-photo-scramble.html" },
+    ] },
+    { name: "Ivan", projects: [
+      { title: "Fractal Explorer", file: "ivan.html" },
+      { title: "Aether Defense",   file: "aether_defense_tactical_hybrid_game.html" },
+      { title: "Reely Good Fishing", file: "reely_good_fishing.html" },
+    ] },
+    { name: "Megan",  file: "megan.html" },
+    { name: "Marius", file: "marius.html" },
+  ];
+
+  const tabs = document.getElementById("tabs");
+  const projectBar = document.getElementById("projects");
+  const frame = document.getElementById("frame");
+  const buttons = [];
+
+  const projectsOf = p => p.projects || [{ title: p.name, file: p.file }];
+  // Each gift's balloon is known by "Name" for someone with one project, and "Name/Title" for each of several.
+  const giftKey = (p, project) => p.projects && p.projects.length > 1 ? p.name + "/" + project.title : p.name;
+  const lastViewed = PEOPLE.map(() => null);
+  // Changes on every load of the card, so the browser can't show a stale saved copy of an edited page.
+  const loadStamp = Date.now();
+
+  // Which balloons have been popped. Kept in this browser, so it survives reloads and later visits.
+  // (A bare name, as an older visit may have saved it, counts for all of that person's gifts.)
+  const POPPED_KEY = "farouk-card-popped", CAKE_KEY = "farouk-card-cake";
+  const popped = new Set();
+  try { for (const name of JSON.parse(localStorage.getItem(POPPED_KEY)) || []) popped.add(name); } catch {}
+  const isOpen = (p, project) => popped.has(p.name) || popped.has(giftKey(p, project));
+  const openProjects = p => projectsOf(p).filter(project => isOpen(p, project));
+  function showTabs() {               // a tab for anyone with a popped balloon; Home only once there is somewhere else to be
+    buttons.forEach((b, i) => {
+      const n = openProjects(PEOPLE[i]).length;
+      b.hidden = i === 0 ? popped.size === 0 : n === 0;
+      b.querySelector(".count")?.remove();
+      if (i > 0 && n > 1) {
+        const count = document.createElement("span");
+        count.className = "count";
+        count.textContent = n;
+        count.title = n + " projects";
+        b.appendChild(count);
+      }
+    });
+  }
+  function markPopped(key) {
+    if (popped.has(key) || !PEOPLE.some((p, i) => i > 0 && projectsOf(p).some(project => giftKey(p, project) === key))) return;
+    popped.add(key);
+    try { localStorage.setItem(POPPED_KEY, JSON.stringify([...popped])); } catch {}
+    showTabs();
+  }
+
+  function show(i, j = lastViewed[i] ?? projectsOf(PEOPLE[i]).findIndex(project => i === 0 || isOpen(PEOPLE[i], project))) {
+    const person = PEOPLE[i], projects = projectsOf(person);
+    j = Math.max(j, 0);
+    if (i > 0) markPopped(giftKey(person, projects[j]));   // any project that is open has its place in the tab
+    lastViewed[i] = j;
+    frame.src = "people/" + projects[j].file + "?v=" + loadStamp;
+    buttons.forEach((b, k) => b.classList.toggle("active", i === k));
+
+    const many = projects.length > 1, shown = projects.map((project, k) => ({ project, k })).filter(({ project }) => isOpen(person, project));
+    projectBar.hidden = shown.length < 2;   // only the projects whose balloons have been popped
+    projectBar.setAttribute("aria-label", person.name + "'s projects");
+    projectBar.replaceChildren(...(shown.length > 1 ? shown : []).map(({ project, k }) => {
+      const b = document.createElement("button");
+      b.textContent = project.title;
+      b.classList.toggle("active", j === k);
+      b.onclick = () => show(i, k);
+      return b;
+    }));
+
+    const path = many ? [person.name, projects[j].title] : [person.name];
+    history.replaceState(null, "", "#" + path.map(encodeURIComponent).join("/"));
+  }
+
+  // Opens a person's tab, on the named project if they have one by that title.
+  function go(name, title) {
+    const i = PEOPLE.findIndex(p => p.name === name);
+    if (i < 0) return false;
+    const j = projectsOf(PEOPLE[i]).findIndex(project => project.title === title);
+    show(i, j >= 0 ? j : undefined);
+    return true;
+  }
+
+  PEOPLE.forEach((p, i) => {
+    const b = document.createElement("button");
+    b.textContent = p.name;
+    b.onclick = () => show(i);
+    tabs.appendChild(b);
+    buttons.push(b);
+  });
+  showTabs();
+
+  // The cake as the candle game left it, once it has been played; the home page reads and draws it.
+  let cake = null;
+  try { cake = localStorage.getItem(CAKE_KEY); } catch {}
+
+  document.getElementById("reset").onclick = () => {
+    popped.clear(); cake = null;
+    try { localStorage.removeItem(POPPED_KEY); localStorage.removeItem(CAKE_KEY); } catch {}
+    showTabs();
+    show(0);
+  };
+
+  // Pages can switch tabs with: parent.postMessage({ goTo: "Trevor" }, "*")
+  // or jump to one project:     parent.postMessage({ goTo: "Trevor", project: "Mini Game" }, "*")
+  window.addEventListener("message", e => {
+    if (e.data?.goTo) go(e.data.goTo, e.data.project);
+  });
+
+  // The home page says so the moment a balloon is popped, and when the candle game is finished.
+  window.addEventListener("message", e => {
+    if (typeof e.data?.popped === "string") markPopped(e.data.popped);
+    if (typeof e.data?.cake === "string") { cake = e.data.cake; try { localStorage.setItem(CAKE_KEY, cake); } catch {} }
+  });
+
+  // The home page asks for the balloons (one per gift) and which are already popped.
+  window.addEventListener("message", e => {
+    if (e.data === "getPeople") {
+      const balloons = PEOPLE.slice(1).flatMap(p => projectsOf(p).map((project, k, all) => ({
+        key: giftKey(p, project), name: p.name, project: project.title, of: all.length, nth: k + 1, popped: isOpen(p, project),
+      })));
+      e.source.postMessage({ balloons, cake }, "*");
+    }
+  });
+
+  const decode = s => { try { return decodeURIComponent(s); } catch { return s; } };
+  const [hashName, hashProject] = location.hash.slice(1).split("/").map(decode);
+  // A link straight to a gift whose balloon hasn't been popped yet lands on Home instead.
+  const hashPerson = PEOPLE.find((p, i) => i > 0 && p.name === hashName);
+  const hashGift = hashPerson && (projectsOf(hashPerson).find(project => project.title === hashProject) || openProjects(hashPerson)[0]);
+  (hashGift && isOpen(hashPerson, hashGift) && go(hashName, hashGift.title)) || show(0);
+</script>
+</body>
+</html>
