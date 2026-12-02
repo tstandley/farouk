@@ -155,6 +155,43 @@
   }
   .finale.on .wall img { opacity: 1; transform: rotate(var(--r)); }
 
+  /* The log along the bottom: a frosted tray with a little polaroid for every photo found so far, and an
+     empty slot (with a ball in it) for each one still out there. Clicking a polaroid shows that photo again. */
+  .log {
+    position: fixed; left: 50%; bottom: max(.9rem, env(safe-area-inset-bottom)); z-index: 7; transform: translateX(-50%);
+    display: none; align-items: center; gap: 1rem; padding: .55rem 1rem .55rem 1.2rem; border-radius: 20px;
+    background: linear-gradient(135deg, rgba(255, 250, 244, .34), rgba(255, 236, 230, .18));
+    border: 1px solid rgba(255, 250, 244, .6); box-shadow: 0 12px 34px rgba(80, 30, 55, .28), inset 0 1px 0 rgba(255, 255, 255, .5);
+    backdrop-filter: blur(10px) saturate(1.2); -webkit-backdrop-filter: blur(10px) saturate(1.2);
+  }
+  .rally .log { display: flex; }
+  .rally .log, .rally .log * { cursor: default !important; }
+  .rally .log .slot.found { cursor: pointer !important; }
+  .log .title { display: flex; flex-direction: column; align-items: center; line-height: 1; white-space: nowrap; }
+  .log .title b { font: 400 1.7rem "Great Vibes", cursive; color: #fffaf4; text-shadow: 0 1px 6px rgba(80, 30, 55, .45); }
+  .log .title span { margin-top: .2rem; font-style: italic; font-size: .95rem; letter-spacing: .05em; color: rgba(255, 250, 244, .9); }
+  .slots { display: flex; gap: .6rem; }
+  .slot {
+    --size: clamp(38px, 7.5vmin, 58px);
+    position: relative; width: var(--size); height: calc(var(--size) * 1.16); padding: 0; border: 0; border-radius: 4px;
+    transform: rotate(var(--r, 0deg)); transition: transform .25s cubic-bezier(.3, 1.5, .5, 1);
+  }
+  .slot.found {
+    background: #fffaf4; padding: 3px 3px calc(var(--size) * .2); box-shadow: 0 6px 12px rgba(60, 20, 40, .3);
+  }
+  .slot.found img { display: block; width: 100%; height: 100%; object-fit: cover; border-radius: 1px; }
+  .slot.found:hover, .slot.found:focus-visible { transform: rotate(0deg) translateY(-6px) scale(1.12); }
+  .slot.found:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+  .slot.locked { border: 1.5px dashed rgba(255, 250, 244, .7); background: rgba(255, 250, 244, .12); display: grid; place-items: center; }
+  .slot.locked i {
+    width: 46%; aspect-ratio: 1; border-radius: 50%; opacity: .75; position: relative; overflow: hidden;
+    background: radial-gradient(circle at 32% 28%, #e4f57a, #b5d334 55%, #8fa826);
+  }
+  .slot.locked i::after { content: ""; position: absolute; inset: -10%; border: 1.5px solid rgba(255, 255, 255, .85); border-radius: 50%; transform: translateX(-62%); }
+  .slot.new { animation: pop-in .7s cubic-bezier(.3, 1.6, .5, 1); }
+  @keyframes pop-in { from { transform: scale(.2) rotate(-25deg); opacity: 0; } to { transform: rotate(var(--r, 0deg)); opacity: 1; } }
+  @media (max-width: 560px) { .log { flex-direction: column; gap: .4rem; padding: .5rem .7rem; } .log .title { flex-direction: row; gap: .5rem; align-items: baseline; } .log .title span { margin: 0; } .slots { gap: .45rem; } }
+
   /* progress is remembered between visits; this clears it and starts again from the sealed envelope */
   .restart {
     position: fixed; top: .8rem; right: .8rem; z-index: 10; padding: .25em .95em; border: 1px solid rgba(255, 250, 244, .55); border-radius: 999px;
@@ -166,7 +203,7 @@
   .rally .restart { cursor: pointer !important; }
   /* when coming back to a note that was already opened, it is simply open: no flap, no slide */
   .instant .envelope, .instant .envelope *, .instant .hint, .instant .weee { transition: none !important; }
-  @media (prefers-reduced-motion: reduce) { .card, .flap, .catch img, .wall img { transition: none; } .open ~ .weee { animation: none; } }
+  @media (prefers-reduced-motion: reduce) { .card, .flap, .catch img, .wall img, .slot { transition: none; } .open ~ .weee, .slot.new { animation: none; } }
 </style>
 </head>
 <body>
@@ -186,6 +223,7 @@
 <div class="court" id="court"></div>
 <button class="catch" id="catch" type="button" aria-label="Back to the game"><img alt="A photo from Julia"></button>
 <div class="racket" id="racket" aria-hidden="true"><svg viewBox="0 0 40 40"><defs><clipPath id="racket-head"><ellipse cx="20" cy="12.5" rx="8" ry="10.5"/></clipPath></defs><g transform="rotate(-35 20 20)"><rect x="18" y="24.5" width="4" height="14" rx="1.8" fill="#5b2a3e" stroke="#fff" stroke-width=".8"/><path d="M15 21.5 20 26 25 21.5" fill="none" stroke="#8e2643" stroke-width="2"/><ellipse cx="20" cy="12.5" rx="8" ry="10.5" fill="rgba(255,255,255,.35)"/><g clip-path="url(#racket-head)" stroke="#fff" stroke-width=".7"><path d="M14 0v26M17 0v26M20 0v26M23 0v26M26 0v26M10 5h20M10 8h20M10 11h20M10 14h20M10 17h20M10 20h20"/></g><ellipse cx="20" cy="12.5" rx="8" ry="10.5" fill="none" stroke="#8e2643" stroke-width="2.4"/><circle cx="20" cy="12.5" r="1.3" fill="#8e2643" stroke="#fff" stroke-width=".5"/></g></svg></div>
+<div class="log" id="log" aria-label="Photos found so far"><div class="title"><b>Found so far</b><span id="logCount">0 of 6</span></div><div class="slots" id="slots"></div></div>
 <div class="finale" id="finale" aria-live="polite"><h2>Love, Love</h2><div class="wall"></div></div>
 <button class="restart" id="restart" type="button" title="Seal the envelope again and put every photo back in its ball" hidden>↺ Start over</button>
 
@@ -281,6 +319,7 @@ weee.addEventListener("click", e => {
   if (started) return;
   if (e.detail) movePointer(e);
   startRally(PHOTOS);
+  renderLog();
   save();
   balls[0].el.focus({ preventScroll: true });
 });
@@ -323,7 +362,7 @@ function lob(b, wait) {
 
 // The racket follows the mouse, with the pointer on the sweet spot in the middle of the strings.
 // Its shape comes from the SVG's own 40-unit frame, before the -35° tilt.
-const RACKET = 80, RS = RACKET / 40, TILT = -35 * Math.PI / 180, MID = RACKET / 2;
+const RACKET = 128, RS = RACKET / 40, TILT = -35 * Math.PI / 180, MID = RACKET / 2;
 const tilt = (x, y, a) => [(x - MID) * Math.cos(a) - (y - MID) * Math.sin(a) + MID, (x - MID) * Math.sin(a) + (y - MID) * Math.cos(a) + MID];
 const [HOT_X, HOT_Y] = tilt(20 * RS, 12.5 * RS, TILT);
 const [GRIP_X, GRIP_Y] = tilt(20 * RS, 38.5 * RS, TILT);
@@ -333,7 +372,7 @@ racketSvg.style.transformOrigin = `${GRIP_X}px ${GRIP_Y}px`;
 const pointer = { x: 0, y: 0, px: 0, py: 0, on: false, fresh: true };
 
 function movePointer(e) {
-  if (e.target === restartBtn) {          // over the button it's a plain pointer, and nothing gets hit
+  if (e.target === restartBtn || e.target.closest?.(".log")) {   // over these it's a plain pointer, and nothing gets hit
     pointer.on = false; racket.classList.remove("on");
     return;
   }
@@ -345,11 +384,12 @@ function movePointer(e) {
 addEventListener("pointermove", movePointer);
 document.documentElement.addEventListener("pointerleave", () => { pointer.on = false; racket.classList.remove("on"); });
 
-// It's only a hit when the racket's sweet spot passes through the ball's centre (give or take 40% of its radius).
+// It's a hit when the ball passes over most of the racket's head: within 60% of the ball's radius plus 70% of the
+// head's (the strings are 8 by 10.5 units of the racket's 40-unit drawing).
 // Ball and racket both move between frames, so check their closest approach along the way, not just where they end up.
-const SWEET = 0.4;
+const SWEET = 0.6, HEAD = 9.25 * RS * 0.7;
 function sweetHit(b) {
-  const cx = b.x - pointer.x, cy = b.y - pointer.y, tol = b.r * SWEET;
+  const cx = b.x - pointer.x, cy = b.y - pointer.y, tol = b.r * SWEET + HEAD;
   if (!b.seen || pointer.fresh) return cx * cx + cy * cy < tol * tol;
   const ax = b.px - pointer.px, ay = b.py - pointer.py, dx = cx - ax, dy = cy - ay, len2 = dx * dx + dy * dy;
   const t = len2 ? Math.min(1, Math.max(0, -(ax * dx + ay * dy) / len2)) : 0;
@@ -383,6 +423,29 @@ function moveBalls(dt) {
   if (hits.length) hit(hits[Math.floor(Math.random() * hits.length)]);   // one at a time; random on a tie
 }
 
+// The log of photos found so far, in the order they were found, then an empty slot for each one left.
+const slots = document.getElementById("slots"), logCount = document.getElementById("logCount");
+function renderLog(fresh) {
+  slots.replaceChildren(...PHOTOS.map((_, i) => {
+    const src = revealed[i], el = document.createElement(src ? "button" : "span");
+    el.className = "slot " + (src ? "found" : "locked") + (src && src === fresh ? " new" : "");
+    el.style.setProperty("--r", `${[-6, 4, -3, 5, -4, 3][i]}deg`);
+    if (src) {
+      el.type = "button"; el.title = "See this photo again"; el.setAttribute("aria-label", `Photo ${i + 1}: see it again`);
+      const img = new Image(); img.src = src; img.alt = ""; el.appendChild(img);
+      el.addEventListener("click", () => { if (!caught) showPhoto({ src }); });
+    } else { el.setAttribute("aria-hidden", "true"); el.appendChild(document.createElement("i")); }
+    return el;
+  }));
+  logCount.textContent = `${revealed.length} of ${PHOTOS.length}`;
+}
+function showPhoto(what) {              // the big view, for a ball just hit or a polaroid in the log
+  caught = what;
+  caughtImg.src = what.src;
+  catcher.classList.add("on");
+  catcher.focus({ preventScroll: true });
+}
+
 // A hit reveals the ball's photo and takes the ball out of the game for good.
 const finale = document.getElementById("finale"), wall = finale.querySelector(".wall");
 const revealed = [];
@@ -392,10 +455,8 @@ function hit(b) {
   b.el.remove();
   revealed.push(b.src);
   save();
-  caught = b;
-  caughtImg.src = b.src;
-  catcher.classList.add("on");
-  catcher.focus({ preventScroll: true });
+  renderLog(b.src);
+  showPhoto(b);
 }
 function backToGame() {
   if (!caught) return;
@@ -433,6 +494,7 @@ if (saved.opened) {
 if (saved.opened && saved.started) {
   revealed.push(...new Set((saved.revealed || []).filter(src => PHOTOS.includes(src))));
   startRally(PHOTOS.filter(src => !revealed.includes(src)));
+  renderLog();
   if (!balls.length) showFinale();
 }
 
