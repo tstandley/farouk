@@ -396,8 +396,13 @@
       <!-- Inline Save Code Backup / Restore bar -->
       <div id="saveCodeBar" class="hidden px-4 py-3 bg-slate-900/95 border-b border-sky-500/40 flex flex-col gap-2 text-xs">
         <div class="flex flex-wrap items-center justify-between gap-2">
-          <span id="saveStatusText" class="text-sky-200 font-bold">Auto-save active. Copy your code to back up or transfer progress:</span>
-          <button id="btnCopySaveCode" class="btn-ui bg-emerald-600 text-white px-3 py-1.5 rounded-lg font-bold">📋 Copy Save Code</button>
+          <span id="saveStatusText" class="text-sky-200 font-bold">Auto-save active. Back up or move your progress with a file or a code:</span>
+          <div class="flex flex-wrap gap-2">
+            <button id="btnDownloadSave" title="Save your progress as a file" class="btn-ui bg-sky-600 text-white px-3 py-1.5 rounded-lg font-bold">⬇️ Download</button>
+            <button id="btnUploadSave" title="Load progress from a save file" class="btn-ui bg-violet-600 text-white px-3 py-1.5 rounded-lg font-bold">⬆️ Upload</button>
+            <button id="btnCopySaveCode" class="btn-ui bg-emerald-600 text-white px-3 py-1.5 rounded-lg font-bold">📋 Copy Save Code</button>
+          </div>
+          <input id="inputSaveFile" type="file" accept=".json,.txt,application/json,text/plain" hidden />
         </div>
         <div class="flex gap-2">
           <input id="inputSaveCode" type="text" placeholder="Paste a save code here to load..." class="flex-1 bg-slate-950/90 border border-slate-600 rounded-lg px-2.5 py-1.5 text-xs text-slate-100 placeholder-slate-400 focus:outline-none focus:border-sky-400 select-text" style="user-select: text; -webkit-user-select: text;" />
@@ -886,6 +891,10 @@
           const payload = trimmed.startsWith('RGF1:') ? trimmed.slice(5) : trimmed;
           const json = trimmed.startsWith('{') ? trimmed : decodeURIComponent(escape(atob(payload)));
           const parsed = JSON.parse(json);
+          // Only replace progress with something that is really a save: anything else would quietly load as a new game.
+          const looksLikeSave = parsed && typeof parsed === 'object' && typeof parsed.money === 'number' &&
+            ((parsed.baits && typeof parsed.baits === 'object') || Array.isArray(parsed.rods));
+          if (!looksLikeSave) return false;
           state = sanitizeState(parsed);
           SFX.setMuted(state.muted);
           saveState();
@@ -3572,6 +3581,33 @@
           showToast('✅ Save loaded successfully!', 'bg-emerald-950/90 border-emerald-400/70 text-emerald-100');
         } else {
           showToast('❌ Invalid save code. Check and try again.', 'bg-rose-950/90 border-rose-400/70 text-rose-100');
+        }
+      });
+      // Progress as a file: download it (plain JSON, readable), or upload one. Uploads go through the same
+      // checks as a pasted save code, so a save code saved in a .txt file works too.
+      document.getElementById('btnDownloadSave').addEventListener('click', () => {
+        const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob), a = document.createElement('a');
+        a.href = url;
+        a.download = `reely-good-fishing-save-${new Date().toISOString().slice(0, 10)}.json`;
+        document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        showToast('⬇️ Save file downloaded!', 'bg-emerald-950/90 border-emerald-400/70 text-emerald-100');
+      });
+      const elInputSaveFile = document.getElementById('inputSaveFile');
+      document.getElementById('btnUploadSave').addEventListener('click', () => elInputSaveFile.click());
+      elInputSaveFile.addEventListener('change', async () => {
+        const file = elInputSaveFile.files[0];
+        elInputSaveFile.value = '';            // so choosing the same file again still counts
+        if (!file) return;
+        let text = '';
+        try { text = await file.text(); } catch {}
+        if (file.size < 2_000_000 && importSaveCode(text)) {
+          elSaveCodeBar.classList.add('hidden');
+          openFishLog();
+          showToast('✅ Save file loaded!', 'bg-emerald-950/90 border-emerald-400/70 text-emerald-100');
+        } else {
+          showToast("❌ That file isn't a Reely Good Fishing save.", 'bg-rose-950/90 border-rose-400/70 text-rose-100');
         }
       });
       document.getElementById('btnAskReset').addEventListener('click', () => {
