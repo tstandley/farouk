@@ -485,12 +485,27 @@ function pop(b) {
   setTimeout(() => { leaving = false; }, 1500);
 }
 
-// The balloons are in front of the page, so a click is offered to them first.
-addEventListener("click", e => {
+// Popping. The balloons are in front of the page, so a tap is offered to them first. Taps are read from
+// pointer events, not "click": iPhones only send a click for taps on things that look clickable, and the
+// balloons are drawn on a canvas that lets taps through to the page behind. A press and release in about the
+// same place, quickly, is a tap; a finger sliding across the strings is not.
+let press = null, poppedAt = -1e9;
+addEventListener("pointerdown", e => { press = { id: e.pointerId, x: e.clientX, y: e.clientY, t: performance.now() }; }, true);
+addEventListener("pointerup", e => {
+  const p = press;
+  press = null;
+  if (!p || p.id !== e.pointerId) return;
+  if (Math.hypot(e.clientX - p.x, e.clientY - p.y) > 14 || performance.now() - p.t > 650) return;
   const b = !leaving && balloonAt(e.clientX, e.clientY);
   if (!b) return;
-  e.preventDefault(); e.stopPropagation();
+  e.preventDefault();
+  poppedAt = performance.now();
   pop(b);
+}, true);
+addEventListener("pointercancel", () => { press = null; }, true);
+// The click that follows a popping tap mustn't also press whatever is underneath (the cake, a button).
+addEventListener("click", e => {
+  if (performance.now() - poppedAt < 700) { e.preventDefault(); e.stopPropagation(); }
 }, true);
 
 // ───────────────────────────── Drawing ─────────────────────────────
