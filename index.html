@@ -126,11 +126,15 @@
   const popped = new Set();
   try { for (const name of JSON.parse(localStorage.getItem(POPPED_KEY)) || []) popped.add(name); } catch {}
   const isOpen = (p, project) => popped.has(p.name) || popped.has(giftKey(p, project));
-  const openProjects = p => projectsOf(p).filter(project => isOpen(p, project));
+  // After the birthday: every tab and project is reachable from the start, without the candle game or the balloons.
+  // (The balloons are still on the home page to pop for fun.) Set to false to hide tabs until balloons are popped.
+  const EVERYTHING_OPEN = true;
+  const canVisit = (p, project) => EVERYTHING_OPEN || isOpen(p, project);
+  const openProjects = p => projectsOf(p).filter(project => canVisit(p, project));
   function showTabs() {               // a tab for anyone with a popped balloon; Home only once there is somewhere else to be
     buttons.forEach((b, i) => {
       const n = openProjects(PEOPLE[i]).length;
-      b.hidden = i === 0 ? popped.size === 0 : n === 0;
+      b.hidden = i === 0 ? !EVERYTHING_OPEN && popped.size === 0 : n === 0;
       b.querySelector(".count")?.remove();
       if (i > 0 && n > 1) {
         const count = document.createElement("span");
@@ -148,7 +152,7 @@
     showTabs();
   }
 
-  function show(i, j = lastViewed[i] ?? projectsOf(PEOPLE[i]).findIndex(project => i === 0 || isOpen(PEOPLE[i], project))) {
+  function show(i, j = lastViewed[i] ?? projectsOf(PEOPLE[i]).findIndex(project => i === 0 || canVisit(PEOPLE[i], project))) {
     const person = PEOPLE[i], projects = projectsOf(person);
     j = Math.max(j, 0);
     if (i > 0) markPopped(giftKey(person, projects[j]));   // any project that is open has its place in the tab
@@ -156,7 +160,7 @@
     frame.src = "people/" + projects[j].file + "?v=" + loadStamp;
     buttons.forEach((b, k) => b.classList.toggle("active", i === k));
 
-    const many = projects.length > 1, shown = projects.map((project, k) => ({ project, k })).filter(({ project }) => isOpen(person, project));
+    const many = projects.length > 1, shown = projects.map((project, k) => ({ project, k })).filter(({ project }) => canVisit(person, project));
     projectBar.hidden = shown.length < 2;   // only the projects whose balloons have been popped
     projectBar.setAttribute("aria-label", person.name + "'s projects");
     projectBar.replaceChildren(...(shown.length > 1 ? shown : []).map(({ project, k }) => {
@@ -227,7 +231,7 @@
   // A link straight to a gift whose balloon hasn't been popped yet lands on Home instead.
   const hashPerson = PEOPLE.find((p, i) => i > 0 && p.name === hashName);
   const hashGift = hashPerson && (projectsOf(hashPerson).find(project => project.title === hashProject) || openProjects(hashPerson)[0]);
-  (hashGift && isOpen(hashPerson, hashGift) && go(hashName, hashGift.title)) || show(0);
+  (hashGift && canVisit(hashPerson, hashGift) && go(hashName, hashGift.title)) || show(0);
 </script>
 </body>
 </html>
