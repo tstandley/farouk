@@ -39,7 +39,7 @@
     box-shadow: 0 18px 40px rgba(0, 0, 0, .5), 0 0 60px var(--glow, rgba(255, 63, 164, .35));
     transition: transform .09s ease-out, box-shadow .2s;
   }
-  .art img { display: block; width: 100%; height: 100%; object-fit: cover; }
+  .art video { display: block; width: 100%; height: 100%; object-fit: cover; }
   .art::after { content: ""; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .15); pointer-events: none; }
   .art.bump { transform: scale(1.025); }
   h1 { margin: 16px 0 2px; font-size: 1.35rem; font-weight: 600; line-height: 1.2; }
@@ -71,7 +71,8 @@
 
 <main class="card">
   <p class="now">🚘 Now playing · back seat</p>
-  <div class="art" id="art"><img src="anas/dance.webp" alt="A blurry, joyful backseat dance under a starry car ceiling"></div>
+  <div class="art" id="art"><video id="clip" src="anas/dance.mp4" poster="anas/dance-poster.jpg" autoplay muted loop playsinline preload="auto"
+    aria-label="A blurry, joyful backseat dance under a starry car ceiling"></video></div>
   <h1>Happy Birthday (Backseat Remix)</h1>
   <p class="artist">Anas · feat. Farouk</p>
   <div class="eq" id="eq" aria-hidden="true"></div>
@@ -122,6 +123,10 @@ const TUNE = [
   [[0, 8, C5]],
 ];
 const ROOTS = [C2, G1, G1, C2, C2, F1, C2, C2];             // the bass under each bar
+// The clip is a boomerang (forward, then back) exactly four bars long, so while the music plays it can be kept
+// in step with it: its first frame always lands on the downbeat of every fourth bar.
+const CLIP_SECONDS = 16 * 60 / BPM, clip = document.getElementById("clip");
+let musicStart = 0;
 const INTRO = 64;                                           // four bars of beat before the tune (alternating C and F)
 let audio = null, master = null, analyser = null, noise = null, playing = false, nextStep = 0, stepNo = 0, timer = 0, startedAt = 0;
 const pulses = [];                                          // beats waiting to be shown: { at, kind }
@@ -177,12 +182,13 @@ playBtn.addEventListener("click", () => {
   if (!audio) setUpAudio();
   if (!playing) {
     audio.resume();
-    playing = true; nextStep = audio.currentTime + 0.06; stepNo = 0; startedAt = performance.now();
+    playing = true; nextStep = audio.currentTime + 0.06; stepNo = 0; startedAt = performance.now(); musicStart = nextStep;
+    clip.play()?.catch(() => {});
     schedule(); timer = setInterval(schedule, 25);
     document.body.classList.add("playing");
     playBtn.textContent = "⏸ Pause";
   } else {
-    playing = false; clearInterval(timer); pulses.length = 0;
+    playing = false; clearInterval(timer); pulses.length = 0; clip.playbackRate = 1;
     document.body.classList.remove("playing");
     playBtn.textContent = "🔊 Turn it up";
   }
@@ -205,6 +211,16 @@ function frame(now) {
     }
   }
   flash = Math.max(0, flash - dt * 4);
+
+  // Keep the clip on the beat: nudge its speed for small drift, jump for big drift (say after switching tabs).
+  if (playing && clip.readyState >= 2) {
+    const want = ((audio.currentTime - musicStart) % CLIP_SECONDS + CLIP_SECONDS) % CLIP_SECONDS;
+    let off = clip.currentTime - want;
+    if (off > CLIP_SECONDS / 2) off -= CLIP_SECONDS; else if (off < -CLIP_SECONDS / 2) off += CLIP_SECONDS;
+    if (Math.abs(off) > 0.25) { clip.currentTime = want; clip.playbackRate = 1; }
+    else clip.playbackRate = Math.min(1.1, Math.max(0.9, 1 - off * 0.8));
+    if (clip.paused) clip.play()?.catch(() => {});
+  }
 
   ctx.clearRect(0, 0, W, H);
   for (const s of stars) {
